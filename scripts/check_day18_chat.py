@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Проверка чат-сценария дня 18: инструмент, 24 запуска, 2 сводки и общий отчёт."""
+"""Проверка дня 18 после перехода на MCP-сводку.
+
+Модель должна сама собрать цепочку:
+run_tool_schedule → mcp_forex_collect_forex (24 раза)
+                  → mcp_forex_summary_summary_forex (раз в минуту).
+Локального run_forex_schedule больше нет.
+"""
 
 import glob
 import json
@@ -7,10 +13,12 @@ import re
 import sys
 
 ok = 0
+total = 0
 
 
 def check(condition, text):
-    global ok
+    global ok, total
+    total += 1
     if condition:
         ok += 1
         print(f"ok   {text}")
@@ -28,24 +36,65 @@ def load_ticks(path):
     return out
 
 
-def load_session(data_dir):
+def load_turns(data_dir):
     paths = glob.glob(f"{data_dir}/*/session.jsonl")
     if not paths:
         return []
-    events = []
+    turns = []
+    current = None
     with open(paths[0], encoding="utf-8") as f:
         for line in f:
             line = line.strip()
-            if line:
-                events.append(json.loads(line))
-    return events
+            if not line:
+                continue
+            message = (json.loads(line).get("message") or {})
+            role = message.get("role")
+            if role == "user":
+                current = {"calls": [], "results": [], "text": ""}
+                turns.append(current)
+            elif role == "assistant" and current is not None:
+                text = message.get("content") or ""
+                if text:
+                    current["text"] += text + "\n"
+                for call in message.get("tool_calls") or []:
+                    fn = call.get("function") or {}
+                    raw = fn.get("arguments") or "{}"
+                    try:
+                        args = json.loads(raw)
+                    except json.JSONDecodeError:
+                        args = {}
+                    current["calls"].append({"name": fn.get("name") or "", "args": args})
+            elif role == "tool" and current is not None:
+                current["results"].append({
+                    "name": message.get("name") or "",
+                    "content": message.get("content") or "",
+                })
+    return turns
+
+
+def calls_named(turn, name):
+    return [c for c in turn["calls"] if c["name"] == name]
+
+
+def result_for(turn, name):
+    for result in turn["results"]:
+        if result["name"] == name:
+            return result["content"]
+    return ""
+
+
+def parse_json(text):
+    try:
+        return json.loads(text)
+    except (TypeError, json.JSONDecodeError):
+        return None
 
 
 def main():
     store_path, log_path, data_dir = sys.argv[1], sys.argv[2], sys.argv[3]
     ticks = load_ticks(store_path)
     log = open(log_path, encoding="utf-8").read()
-    events = load_session(data_dir)
+    turns = load_turns(data_dir)
 
     check(len(ticks) == 24, f"в JSONL 24 записи (найдено {len(ticks)})")
     check(all(t.get("base") == "USD" and t.get("quote") == "RUB" for t in ticks),
@@ -55,58 +104,70 @@ def main():
     stamps = [t.get("fetched_at") for t in ticks]
     check(len(set(stamps)) == len(stamps), "все метки времени различаются")
 
-    calls = []
-    for ev in events:
-        message = ev.get("message") or {}
-        for call in message.get("tool_calls") or []:
-            calls.append(call)
-    schedule_calls = [c for c in calls
-                      if (c.get("function") or {}).get("name") == "run_forex_schedule"]
-    check(len(schedule_calls) == 1, "модель вызвала run_forex_schedule ровно один раз")
-    if schedule_calls:
-        args = json.loads(schedule_calls[0]["function"]["arguments"])
+    check(len(turns) == 1, f"в сессии один ход (найдено {len(turns)})")
+    turn = turns[0] if turns else {"calls": [], "results": [], "text": ""}
+
+    calls = turn["calls"]
+    check(not any(c["name"] == "run_forex_schedule" for c in calls),
+          "локальный run_forex_schedule не вызывался")
+    schedules = calls_named(turn, "run_tool_schedule")
+    check(len(schedules) == 1, f"модель вызвала run_tool_schedule один раз (найдено {len(schedules)})")
+
+    if schedules:
+        args = schedules[0]["args"]
+        check(args.get("tool") == "mcp_forex_collect_forex",
+              "основной инструмент — mcp_forex_collect_forex")
         check(args.get("interval_seconds") == 5, "интервал из запроса — 5 секунд")
         check(args.get("duration_seconds") == 120, "длительность из запроса — 120 секунд")
-        check(args.get("summary_every_seconds") == 60, "сводка из запроса — раз в 60 секунд")
-        check(args.get("pair") == "USD/RUB", "пара из запроса — USD/RUB")
+        check(args.get("summary_tool") == "mcp_forex_summary_summary_forex",
+              "сводку делает MCP-инструмент summary_forex")
+        check(args.get("summary_every_seconds") == 60,
+              "сводка из запроса — раз в 60 секунд")
+        summary_args = args.get("summary_args") or {}
+        check(summary_args.get("pair") == "USD/RUB",
+              "паре для сводки передан USD/RUB")
 
-    check("[планировщик] интервал 5s, длительность 2m0s, сводка каждые 1m0s" in log,
-          "планировщик принял параметры")
+    check("[планировщик] инструмент mcp_forex_collect_forex, интервал 5s, длительность 2m0s" in log,
+          "планировщик принял основной инструмент и интервал")
+    check("[планировщик] сводка mcp_forex_summary_summary_forex каждые 1m0s" in log,
+          "планировщик принял companion-сводку")
 
-    runs = re.findall(r"\[запуск (\d+)/24\]", log)
-    check(len(runs) == 24, f"24 запуска в логе (найдено {len(runs)})")
+    runs = re.findall(r"\[запуск (\d+)\] mcp_forex_collect_forex →", log)
+    check(len(runs) == 24, f"24 успешных запуска в логе (найдено {len(runs)})")
     check(runs and runs[0] == "1" and runs[-1] == "24",
-          "запуски идут от 1/24 до 24/24")
+          "запуски идут от 1 до 24")
 
-    reports = re.findall(r"\[отчёт после (\d+)\] USD/RUB: count=(\d+)", log)
-    check(len(reports) >= 2, f"минимум два отчёта (найдено {len(reports)})")
-    check(bool(reports) and int(reports[-1][1]) == 24,
-          f"финальный отчёт построен по всем 24 замерам (получено {reports[-1][1] if reports else '—'})")
-    check(all(int(count) > 1 for _, count in reports),
-          "ни один отчёт не построен по одному замеру")
+    check("[сводка 1]" in log, "есть промежуточная сводка")
+    check("[итоговая сводка]" in log, "есть итоговая сводка")
+    check("[итог] mcp_forex_collect_forex: успешных запусков 24 из 24" in log,
+          "итоговая строка: 24 успешных запуска")
 
-    summaries = [line for line in log.splitlines() if line.strip().startswith("↳ [сводка] ")]
-    check(len(summaries) >= 2, f"минимум две текстовые сводки (найдено {len(summaries)})")
-    check(all(len(line.split("]", 1)[-1].strip()) > 20 for line in summaries),
-          "сводки непустые")
+    result = parse_json(result_for(turn, "run_tool_schedule")) or {}
+    results = result.get("results") or []
+    summaries = result.get("summaries") or []
+    check(len(results) == 24, f"run_tool_schedule вернул 24 результата (найдено {len(results)})")
+    check(len(summaries) >= 2, f"вернулось минимум две сводки (найдено {len(summaries)})")
 
-    final = re.search(
-        r"\[отчёт после 24\] USD/RUB: count=24 min=([0-9.]+) max=([0-9.]+) avg=([0-9.]+)",
-        log,
-    )
-    check(final is not None, "есть финальный отчёт count=24 с min/max/avg")
-    if final:
+    last = None
+    if summaries:
+        payload = parse_json(summaries[-1].get("output") or "")
+        if payload:
+            last = payload.get("report") or {}
+    check(bool(last), "итоговая сводка содержит report")
+    if last:
+        check(last.get("count") == 24, f"сводка построена по 24 замерам (count={last.get('count')})")
         rates = [float(t["rate"]) for t in ticks]
         want = (min(rates), max(rates), sum(rates) / len(rates))
-        got = tuple(float(x) for x in final.groups())
+        got = (float(last.get("min", 0)), float(last.get("max", 0)), float(last.get("avg", 0)))
         check(all(abs(a - b) <= 0.0002 for a, b in zip(got, want)),
-              "min/max/avg финального отчёта совпадают с JSONL")
+              "min/max/avg сводки совпадают с JSONL")
 
-    check("[итог] успешных запусков: 24, записей в журнале: 24" in log,
-          "итоговая строка: 24 успешных запуска и 24 записи")
+    text = turn["text"].lower()
+    check("24" in text or "двадцат" in text,
+          "финальный ответ упоминает число замеров")
 
-    print(f"ИТОГ: {'ok' if ok == 20 else 'FAIL'} ({ok}/20)")
-    return 0 if ok == 20 else 1
+    print(f"ИТОГ: {'ok' if ok == total else 'FAIL'} ({ok}/{total})")
+    return 0 if ok == total else 1
 
 
 if __name__ == "__main__":

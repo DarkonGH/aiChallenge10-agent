@@ -34,6 +34,17 @@ type saveTickResult struct {
 	Total int  `json:"total"`
 }
 
+type collectFXArgs struct {
+	Pair  string `json:"pair,omitempty" jsonschema:"валютная пара, например USD/RUB"`
+	Base  string `json:"base,omitempty" jsonschema:"базовая валюта, по умолчанию USD"`
+	Quote string `json:"quote,omitempty" jsonschema:"котируемая валюта, по умолчанию RUB"`
+}
+
+type collectFXResult struct {
+	Tick  forex.Tick `json:"tick"`
+	Total int        `json:"total"`
+}
+
 type readPeriodArgs struct {
 	From    string `json:"from,omitempty" jsonschema:"начало периода RFC3339; пусто — без ограничения"`
 	To      string `json:"to,omitempty" jsonschema:"конец периода RFC3339; пусто — без ограничения"`
@@ -93,7 +104,37 @@ func main() {
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "save_tick",
+		Name: "collect_forex",
+		Description: "Получить текущий spot-курс и сразу сохранить его в журнал. " +
+			"Один вызов делает fetch + save и возвращает замер и общее число записей. " +
+			"Используй для серии замеров по расписанию; не вызывай fetch_fx и save_tick " +
+			"по отдельности, если нужен именно один шаг серии.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, args collectFXArgs) (*mcp.CallToolResult, collectFXResult, error) {
+		base, quote := defaultString(args.Base, "USD"), defaultString(args.Quote, "RUB")
+		if strings.TrimSpace(args.Pair) != "" {
+			var err error
+			base, quote, err = forex.ParsePair(args.Pair)
+			if err != nil {
+				return nil, collectFXResult{}, err
+			}
+		}
+		tick, err := client.Spot(ctx, base, quote)
+		if err != nil {
+			return nil, collectFXResult{}, err
+		}
+		total, err := store.Append(tick)
+		if err != nil {
+			return nil, collectFXResult{}, err
+		}
+		result := collectFXResult{Tick: tick, Total: total}
+		content, err := jsonContent(result)
+		if err != nil {
+			return nil, collectFXResult{}, err
+		}
+		return content, result, nil
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
 		Description: "Сохранить один замер курса в append-only JSONL-журнал. " +
 			"Возвращает общее число накопленных записей.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args saveTickArgs) (*mcp.CallToolResult, saveTickResult, error) {

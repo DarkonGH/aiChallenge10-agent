@@ -14,13 +14,21 @@
         "fetch_fx",
         "save_tick",
         "read_period",
-        "list_periods"
+        "list_periods",
+        "collect_forex"
       ],
       "approval": {
         "fetch_fx": "allow",
         "save_tick": "allow",
         "read_period": "allow",
-        "list_periods": "allow"
+        "list_periods": "allow",
+        "collect_forex": "allow"
+      },
+      "schedule": [
+        "collect_forex"
+      ],
+      "descriptions": {
+        "collect_forex": "Один замер: получить spot-курс и сразу сохранить его в журнал. Аргумент pair (по умолчанию USD/RUB) или base/quote. Возвращает tick и total."
       }
     },
     {

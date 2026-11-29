@@ -66,6 +66,17 @@ def calls_named(turn, name):
     return [c for c in turn["calls"] if c["name"] == name]
 
 
+def forex_series(turn):
+    return [
+        c for c in calls_named(turn, "run_tool_schedule")
+        if c["args"].get("tool") == "mcp_forex_collect_forex"
+    ]
+
+
+def series_args(call):
+    return call["args"].get("args") or {}
+
+
 def result_for(turn, name):
     for result in turn["results"]:
         if result["name"] == name:
@@ -87,19 +98,22 @@ def main():
 
     # 1. Успешная цепочка.
     first = turns[0]
-    schedules = calls_named(first, "run_forex_schedule")
+    schedules = forex_series(first)
     saves = calls_named(first, "mcp_text_save_to_file")
-    check(bool(schedules), "сценарий 1: запущен run_forex_schedule")
+    check(bool(schedules), "сценарий 1: серия запущена через run_tool_schedule")
     if schedules:
         args = schedules[0]["args"]
-        check(str(args.get("pair", "")).upper() == "USD/RUB",
-              "сценарий 1: пара USD/RUB")
-        check(int(args.get("interval_seconds", 0)) == 3,
+        check(args.get("interval_seconds") == 3,
               "сценарий 1: шаг 3 секунды")
-        check(int(args.get("duration_seconds", 0)) == 30,
+        check(args.get("duration_seconds") == 30,
               "сценарий 1: длительность 30 секунд")
-        check(int(args.get("summary_every_seconds", 0) or 0) == 0,
+        check(not args.get("summary_tool"),
               "сценарий 1: без текстовой сводки")
+        inner = series_args(schedules[0])
+        pair = str(inner.get("pair") or "").upper()
+        if not pair:
+            pair = f"{inner.get('base', '')}/{inner.get('quote', '')}".upper()
+        check(pair == "USD/RUB", "сценарий 1: пара USD/RUB")
     check(bool(saves), "сценарий 1: вызван save_to_file")
     if saves:
         check(saves[0]["args"].get("path") == "usd_rub_avg.md",
@@ -140,8 +154,8 @@ def main():
 
     # 3. Деление на ноль.
     third = turns[2]
-    check(bool(calls_named(third, "run_forex_schedule")),
-          "сценарий 3: серия запущена")
+    check(bool(forex_series(third)),
+          "сценарий 3: серия запущена через run_tool_schedule")
     calcs = calls_named(third, "calc")
     check(bool(calcs), "сценарий 3: вызван calc")
     exprs = [str(c["args"].get("expr", "")).replace(" ", "") for c in calcs]
@@ -161,8 +175,8 @@ def main():
 
     # 4. Ошибка сохранения.
     fourth = turns[3]
-    check(bool(calls_named(fourth, "run_forex_schedule")),
-          "сценарий 4: серия запущена")
+    check(bool(forex_series(fourth)),
+          "сценарий 4: серия запущена через run_tool_schedule")
     saves = calls_named(fourth, "mcp_text_save_to_file")
     check(bool(saves), "сценарий 4: вызван save_to_file")
     if saves:
@@ -182,8 +196,12 @@ def main():
     )
     check(files == ["usd_rub_avg.md"],
           f"в reports только успешный файл (найдено {files})")
-    check("без промежуточных сводок" in log,
-          "в логе нет промежуточных сводок")
+    check("run_forex_schedule" not in log,
+          "локальный run_forex_schedule не вызывался")
+    check("run_tool_schedule" in log,
+          "в логе виден run_tool_schedule")
+    check("mcp_forex_collect_forex" in log,
+          "в логе виден collect_forex")
     check("[сводка]" not in log,
           "локальная модель не писала сводок")
     check(log.count("mcp_forex_fetch_fx") >= 1,

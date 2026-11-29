@@ -236,13 +236,14 @@ MCP-серверы запускаются в отдельной process group, �
 
 ## Планировщик и накопление (день 18)
 
-Планировщик работает в двух режимах. В чате модель вызывает локальный
-инструмент `run_forex_schedule`: пользователь формулирует расписание словами,
-код проверяет аргументы и запускает блокирующий цикл. Второй режим — CLI без
+Планировщик работает в двух режимах. В чате модель сама строит цепочку:
+`run_tool_schedule` повторяет `mcp_forex_collect_forex`, а раз в минуту
+вызывает `mcp_forex_summary_summary_forex`. Второй режим — CLI без
 чат-модели, для фоновых прогонов и старого демо. MCP-серверы поднимаются до
-настройки LLM, затем `internal/scheduler` вызывает `forex/fetch_fx`,
-`forex/save_tick` и по времени `forex/read_period`. У `read_period` есть
-`summary=true` (агрегаты и `runs` без сырых тиков) и `limit`/`offset`; отдельный
+настройки LLM, затем `internal/scheduler` вызывает `forex/fetch_fx` (или
+`collect_forex`), `forex/save_tick` и по времени
+`forex_summary/summary_forex`. У `read_period` есть `summary=true`
+(агрегаты и `runs` без сырых тиков) и `limit`/`offset`; отдельный
 `list_periods` возвращает только серии журнала.
 
 Чат-сценарий:
@@ -252,12 +253,14 @@ MCP-серверы запускаются в отдельной process group, �
 каждую минуту выводи сводку, заверши через 2 минуты.
 ```
 
-Модель вызывает `run_forex_schedule` с `interval_seconds`, `duration_seconds`,
-`summary_every_seconds` и `pair`. Числа считает `internal/forex`, а текстовую
-сводку — локальная модель через `LLM_SUMMARY_*`. Сводка идёт параллельно
-сборам: медленный ответ qwen не сдвигает следующий замер. Ошибка сводки не
-отменяет числовой отчёт. `summary_every_seconds` необязателен: без него
-(или при 0) текстовых сводок нет, остаётся только финальный числовой отчёт.
+Модель вызывает `run_tool_schedule` с `tool: mcp_forex_collect_forex`,
+`interval_seconds`, `duration_seconds`, `summary_tool:
+mcp_forex_summary_summary_forex` и `summary_every_seconds`. Числа и текст
+сводки считает MCP-сервер `forex_summary`: это детерминированный отчёт по
+журналу, без вызова LLM. Планировщик подставляет `from` (начало серии) в
+аргументы сводки. Ошибка сводки не отменяет числовой отчёт.
+`summary_tool` необязателен: без него остаётся только финальный числовой
+отчёт.
 
 Для одиночного отложенного действия есть `run_tool_once`: он принимает
 только `tool`, `args` и `delay_seconds` и вызывает инструмент ровно один раз.
@@ -266,12 +269,11 @@ MCP-серверы запускаются в отдельной process group, �
 
 Для повторяющихся вызовов без сохранения и сводки есть второй инструмент —
 `run_tool_schedule`. Он принимает `tool`, `args`, `delay_seconds`,
-`interval_seconds`, `duration_seconds` и `report_every_seconds`, но набор
-инструментов закрыт кодом: `calc`, `mcp_rates_currency_rate` (ЦБ РФ),
-`mcp_forex_fetch_fx` (Coinbase spot), `mcp_forex_read_period` (сырые тики
-или `summary:true`) и `mcp_forex_list_periods` (серии журнала). Модель не
-может подставить произвольный MCP-инструмент. `delay_seconds` откладывает
-первый запуск. Результаты всех запусков возвращаются в JSON, а ход диалога
+`interval_seconds`, `duration_seconds`, `report_every_seconds`,
+`summary_tool`, `summary_args` и `summary_every_seconds`. Набор инструментов
+строится из `schedule` в `mcp.json`; модель не может подставить
+незарегистрированный инструмент. `delay_seconds` откладывает первый запуск.
+Результаты всех запусков и сводки возвращаются в JSON, а ход диалога
 блокируется до конца расписания.
 
 ```json
@@ -371,7 +373,7 @@ mcp_text_save_to_file({"path": "mcp-summary.md", "content": "..."})
 Флаги `empty`/`fail` остаются тестовыми для MCP-сервера. Демо дня 19 —
 четыре forex-сценария: успешная цепочка `USD/RUB`, 404 на `USD/ZZZ`,
 деление на ноль и отказ сохранения в `~/secret`. Проверка —
-`scripts/check_day19.py` (**35 проверок**). В демо стоит
+`scripts/check_day19.py` (**37 проверок**). В демо стоит
 `-max-tool-chars 6000`: при стандартных 4000 символах модель видит только
 часть `items` и делает лишние `search`, чтобы восстановить данные.
 

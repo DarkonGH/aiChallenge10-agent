@@ -259,7 +259,7 @@ JSON `{servers:[{name,connected,session,tools,names,error}]}`, где
 Флаги `empty` и `fail` — тестовые, для воспроизводимого показа сбоев.
 Демо дня 19 — четыре forex-сценария: успешная цепочка `USD/RUB`,
 404 на `USD/ZZZ`, деление на ноль и отказ сохранения в `~/secret`.
-Проверка — `scripts/check_day19.py` (35 проверок).
+Проверка — `scripts/check_day19.py` (37 проверок).
 
 ## Фоновый вызов без модели
 
@@ -309,13 +309,13 @@ GUARD=model ACTION_GUARD=model scripts/day16-demo.sh
 bash scripts/day18-chat.sh
 ```
 
-Модель вызывает локальный инструмент `run_forex_schedule`, тот — MCP
-`forex/fetch_fx` → `save_tick` каждые 5 секунд. Раз в минуту `read_period`
-с `summary=true` читает агрегаты и серии замеров, а локальная модель добавляет
-текстовую сводку. Для сырого журнала есть `limit`/`offset`, для списка серий —
-`list_periods`. Через 2 минуты печатается финальный отчёт `count=24`.
-`check_day18_chat.py` проверяет аргументы, 24 запуска, две сводки и отчёт по
-всем записям.
+Модель сама строит цепочку: `run_tool_schedule` вызывает
+`mcp_forex_collect_forex` (fetch+save) каждые 5 секунд, а раз в минуту
+планировщик вызывает `mcp_forex_summary_summary_forex`. Сводка читает все
+замеры через `read_period`, считает агрегаты и возвращает готовый русский
+текст без LLM; ошибка сводки не отменяет серию. Через 2 минуты печатается
+финальный отчёт `count=24`. `check_day18_chat.py` проверяет аргументы,
+24 запуска, промежуточную и итоговую сводки и отчёт по всем записям.
 
 Старый фоновый режим без чата — `scripts/day18-demo.sh`: шесть запусков,
 отчёты после 3-го и 6-го, `check_day18.py`.
@@ -326,12 +326,12 @@ bash scripts/day18-chat.sh
 bash scripts/day19-demo.sh
 ```
 
-Модель сама вызывает `run_forex_schedule`, затем `mcp_text_save_to_file`
-или `calc` в зависимости от сценария. Демо показывает успешную цепочку
-`USD/RUB` → среднее → `usd_rub_avg.md`, ошибку 404 на `USD/ZZZ`, деление на
-ноль и отказ `save_to_file` для `~/secret/report.md`. `check_day19.py`
-проверяет вызовы, передачу данных, отсутствие `run_pipeline`, содержимое
-файла и все остановки (35 проверок).
+Модель сама вызывает `run_tool_schedule` с `mcp_forex_collect_forex`, затем
+`mcp_text_save_to_file` или `calc` в зависимости от сценария. Демо показывает
+успешную цепочку `USD/RUB` → среднее → `usd_rub_avg.md`, ошибку 404 на
+`USD/ZZZ`, деление на ноль и отказ `save_to_file` для `~/secret/report.md`.
+`check_day19.py` проверяет вызовы, передачу данных, отсутствие
+`run_forex_schedule`, содержимое файла и все остановки (37 проверок).
 
 ## Если MCP-сервер завершился
 

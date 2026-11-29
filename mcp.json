@@ -230,19 +230,46 @@
         "fetch_fx",
         "save_tick",
         "read_period",
-        "list_periods"
+        "list_periods",
+        "collect_forex"
       ],
       "approval": {
         "fetch_fx": "allow",
         "save_tick": "ask",
         "read_period": "allow",
-        "list_periods": "allow"
+        "list_periods": "allow",
+        "collect_forex": "allow"
       },
       "descriptions": {
         "fetch_fx": "Текущий spot-курс валютной пары (Coinbase). Аргументы base и quote, по умолчанию USD/RUB.",
         "save_tick": "Сохранить замер курса в append-only JSONL-журнал; возвращает общее число записей.",
         "read_period": "Прочитать замеры за период [from, to]. summary=true — count, first/last, min/max/avg/delta и серии runs без сырых тиков; limit/offset — порционный вывод.",
-        "list_periods": "Показать серии замеров за период [from, to] без сырых тиков: count, first, last, runs [{from,to,count}]."
+        "list_periods": "Показать серии замеров за период [from, to] без сырых тиков: count, first, last, runs [{from,to,count}].",
+        "collect_forex": "Один замер: получить spot-курс и сразу сохранить его в журнал. Аргумент pair (по умолчанию USD/RUB) или base/quote. Возвращает tick и total."
+      },
+      "schedule": [
+        "collect_forex"
+      ]
+    },
+    {
+      "name": "forex_summary",
+      "command": "./bin/mcp-forex-summary",
+      "args": [],
+      "required": false,
+      "env": {
+        "FOREX_STORE": "${FOREX_STORE}"
+      },
+      "allow": [
+        "summary_forex"
+      ],
+      "schedule": [
+        "summary_forex"
+      ],
+      "approval": {
+        "summary_forex": "ask"
+      },
+      "descriptions": {
+        "summary_forex": "Сводка по сохранённым замерам за период [from, to] или с from до сейчас. Аргументы: pair, from, to (RFC3339); возвращает count, avg, min, max, delta и текст."
       }
     },
     {

@@ -17,14 +17,18 @@ type ToolCaller interface {
 
 // ToolConfig описывает повторяющийся вызов одного инструмента.
 type ToolConfig struct {
-	Tool        string
-	Args        json.RawMessage
-	Interval    time.Duration
-	Delay       time.Duration
-	Duration    time.Duration
-	ReportEvery time.Duration
-	Log         func(string)
-	OnResult    func(ToolResult)
+	Tool         string
+	Args         json.RawMessage
+	Interval     time.Duration
+	Delay        time.Duration
+	Duration     time.Duration
+	ReportEvery  time.Duration
+	SummaryTool  string
+	SummaryArgs  json.RawMessage
+	SummaryEvery time.Duration
+	Log          func(string)
+	OnResult     func(ToolResult)
+	OnSummary    func(ToolResult)
 }
 
 // ToolResult — один успешный вызов инструмента.
@@ -100,8 +104,14 @@ func RunTool(ctx context.Context, caller ToolCaller, cfg ToolConfig) ([]ToolResu
 	if cfg.ReportEvery <= 0 {
 		return nil, fmt.Errorf("планировщик: отчётный интервал должен быть больше нуля")
 	}
+	if cfg.SummaryTool != "" && cfg.SummaryEvery <= 0 {
+		return nil, fmt.Errorf("планировщик: интервал сводки должен быть больше нуля")
+	}
 	if len(cfg.Args) == 0 || string(cfg.Args) == "null" {
 		cfg.Args = json.RawMessage("{}")
+	}
+	if len(cfg.SummaryArgs) == 0 || string(cfg.SummaryArgs) == "null" {
+		cfg.SummaryArgs = json.RawMessage("{}")
 	}
 
 	logf := cfg.Log
@@ -111,6 +121,9 @@ func RunTool(ctx context.Context, caller ToolCaller, cfg ToolConfig) ([]ToolResu
 
 	logf(fmt.Sprintf("[планировщик] инструмент %s, интервал %s, длительность %s, отчёт каждые %s",
 		cfg.Tool, cfg.Interval, cfg.Duration, cfg.ReportEvery))
+	if cfg.SummaryTool != "" {
+		logf(fmt.Sprintf("[планировщик] сводка %s каждые %s", cfg.SummaryTool, cfg.SummaryEvery))
+	}
 	if cfg.Delay > 0 {
 		logf(fmt.Sprintf("[планировщик] старт через %s", cfg.Delay))
 	}
@@ -120,9 +133,12 @@ func RunTool(ctx context.Context, caller ToolCaller, cfg ToolConfig) ([]ToolResu
 
 	started := time.Now().UTC()
 	lastReport := started
+	lastSummary := started
+	lastSummaryRun := 0
 	attempts, success := 0, 0
 	var lastErr error
 	results := make([]ToolResult, 0)
+	summaries := make([]ToolResult, 0)
 
 	// Как и в forex-планировщике, число запусков считаем от длительности, а
 	// паузу — от общего старта. Иначе время, потраченное на сам инструмент,
@@ -173,6 +189,25 @@ func RunTool(ctx context.Context, caller ToolCaller, cfg ToolConfig) ([]ToolResu
 				success, cfg.Tool, attempts, success, shortLine(out, 220)))
 			lastReport = time.Now()
 		}
+
+		if cfg.SummaryTool != "" && time.Since(lastSummary) >= cfg.SummaryEvery {
+			res, err := callSummary(ctx, caller, cfg, started, len(summaries)+1)
+			if err != nil {
+				if ctx.Err() != nil {
+					return results, ctx.Err()
+				}
+				logf(fmt.Sprintf("[сводка после %d] ошибка: %v", success, err))
+			} else {
+				summaries = append(summaries, res)
+				lastSummary = time.Now()
+				lastSummaryRun = success
+				if cfg.OnSummary != nil {
+					cfg.OnSummary(res)
+				}
+				logf(fmt.Sprintf("[сводка %d] после %d запусков: %s → %s",
+					res.Run, success, cfg.SummaryTool, shortLine(res.Output, 220)))
+			}
+		}
 	}
 
 	if success == 0 {
@@ -182,10 +217,49 @@ func RunTool(ctx context.Context, caller ToolCaller, cfg ToolConfig) ([]ToolResu
 		return results, fmt.Errorf("планировщик: ни одного успешного запуска")
 	}
 
+	if cfg.SummaryTool != "" && success > lastSummaryRun {
+		res, err := callSummary(ctx, caller, cfg, started, len(summaries)+1)
+		if err != nil {
+			logf(fmt.Sprintf("[итоговая сводка] ошибка: %v", err))
+		} else {
+			summaries = append(summaries, res)
+			if cfg.OnSummary != nil {
+				cfg.OnSummary(res)
+			}
+			logf(fmt.Sprintf("[итоговая сводка] %s → %s", cfg.SummaryTool, shortLine(res.Output, 220)))
+		}
+	}
+
 	last := results[len(results)-1]
 	logf(fmt.Sprintf("[итог] %s: успешных запусков %d из %d, последний: %s",
 		cfg.Tool, success, attempts, shortLine(last.Output, 220)))
 	return results, nil
+}
+
+// callSummary вызывает companion-инструмент сводки. Если модель не задала
+// from, подставляем начало серии: сводка должна охватывать все замеры, а не
+// случайное окно, которое выбрал инструмент по умолчанию.
+func callSummary(ctx context.Context, caller ToolCaller, cfg ToolConfig, started time.Time, run int) (ToolResult, error) {
+	raw := cfg.SummaryArgs
+	var args map[string]any
+	if err := json.Unmarshal(raw, &args); err != nil {
+		return ToolResult{}, fmt.Errorf("аргументы сводки: %w", err)
+	}
+	if args == nil {
+		args = map[string]any{}
+	}
+	if _, ok := args["from"]; !ok {
+		args["from"] = started.Format(time.RFC3339Nano)
+	}
+	merged, err := json.Marshal(args)
+	if err != nil {
+		return ToolResult{}, fmt.Errorf("аргументы сводки: %w", err)
+	}
+	out, err := caller.CallTool(ctx, cfg.SummaryTool, merged)
+	if err != nil {
+		return ToolResult{}, err
+	}
+	return ToolResult{Run: run, At: time.Now().UTC(), Output: out}, nil
 }
 
 func shortLine(s string, limit int) string {

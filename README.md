@@ -109,26 +109,28 @@ export OPENAI_API_KEY="..."
 защиту дают allowlist, проверка путей/URL и подтверждение пользователя.
 
 В репозитории есть и свои MCP-серверы на Go: `cmd/mcp-cbr` (курс ЦБ РФ),
-`cmd/mcp-forex` (Coinbase spot + JSONL), `cmd/mcp-text` (`search` →
-`summarize` → `save_to_file`) и `cmd/mcp-fetch` (локальный HTTP). Они
-запускаются как обычные дочерние процессы по `mcp.json`; `fs`, `notes`,
-`docs`, `rates`, `forex` и `text` уже прописаны в конфиге проекта.
+`cmd/mcp-forex` (Coinbase spot + JSONL), `cmd/mcp-forex-summary` (сводка по
+журналу), `cmd/mcp-text` (`search` → `summarize` → `save_to_file`) и
+`cmd/mcp-fetch` (локальный HTTP). Они запускаются как обычные дочерние
+процессы по `mcp.json`; `fs`, `notes`, `docs`, `rates`, `forex`,
+`forex_summary` и `text` уже прописаны в конфиге проекта.
 
 ## Планировщик и накопление (день 18)
 
 Планировщик запускается из чата: пользователь просит проверять курс каждые
-5 секунд, сохранять замеры и раз в минуту выводить сводку. Модель вызывает
-инструмент `run_forex_schedule`, а тот — MCP-инструменты `fetch_fx` →
-`save_tick`. Каждый замер складывается в append-only JSONL; раз в минуту
-`read_period` с `summary=true` читает **все** замеры с начала и строит отчёт
-по ним, а не по последнему; `list_periods` показывает только серии, а
-`limit`/`offset` читают сырой журнал порциями.
+5 секунд, сохранять замеры и раз в минуту выводить сводку. Модель сама
+строит цепочку: `run_tool_schedule` повторяет `mcp_forex_collect_forex`
+(один вызов = `fetch_fx` + `save_tick`), а раз в минуту вызывает
+`mcp_forex_summary_summary_forex`. Каждый замер складывается в append-only
+JSONL; сводка читает **все** замеры с начала серии, а не последний;
+`list_periods` показывает только серии, а `limit`/`offset` читают сырой
+журнал порциями.
 
-Числа считает код, текстовую сводку пишет локальная модель (qwen) и не
-пересчитывает значения. Сводка идёт параллельно сборам, поэтому не сдвигает
-следующий замер. Сводка необязательна: в примере выше она запрошена явно, а
-без `summary_every_seconds` (или при 0) печатается только финальный числовой
-отчёт.
+Числа и текст сводки считает MCP-сервер `forex_summary`; это
+детерминированный отчёт без вызова LLM. Сводка идёт по расписанию
+планировщика, не сдвигает следующий замер, а её ошибка не отменяет серию.
+Сводка необязательна: без `summary_tool`/`summary_every_seconds` остаётся
+только финальный числовой отчёт.
 
 Для одного отложенного действия есть `run_tool_once`: только `tool`, `args`
 и `delay_seconds`, ровно один вызов. Это путь для «через 30 секунд собери
@@ -136,13 +138,12 @@ export OPENAI_API_KEY="..."
 `report_every_seconds`.
 
 Есть и более узкий универсальный вариант для повторяющихся действий —
-`run_tool_schedule`. Он повторяет один из разрешённых инструментов: `calc`,
-`mcp_rates_currency_rate`, `mcp_forex_fetch_fx`, `mcp_forex_read_period` или
-`mcp_forex_list_periods`. Список закрыт кодом; произвольный MCP-инструмент
-подставить нельзя. Параметры: `tool`, `args`, `delay_seconds`,
-`interval_seconds`, `duration_seconds`, `report_every_seconds`.
-`delay_seconds` откладывает первый запуск. Все успешные результаты
-возвращаются в JSON.
+`run_tool_schedule`. Он повторяет любой инструмент, помеченный `schedule`
+в `mcp.json`, и умеет вызывать companion-сводку. Параметры: `tool`, `args`,
+`delay_seconds`, `interval_seconds`, `duration_seconds`,
+`report_every_seconds`, `summary_tool`, `summary_args`,
+`summary_every_seconds`. `delay_seconds` откладывает первый запуск. Все
+успешные результаты и сводки возвращаются в JSON.
 
 ```text
 Запусти проверку USD/RUB каждые 5 секунд, сохраняй результаты,
@@ -214,7 +215,7 @@ mcp_text_save_to_file({"path": "mcp-summary.md", "content": "..."})
 `TEXT_SEARCH_ROOT` и `TEXT_OUT_DIR` выставляются из workdir; старые
 `PIPELINE_*` остаются алиасами. Демо — `scripts/day19-demo.sh`:
 четыре сценария forex + text; проверка — `scripts/check_day19.py`
-(35 проверок).
+(37 проверок).
 
 ## Цикл агента
 

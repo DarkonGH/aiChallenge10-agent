@@ -10,7 +10,6 @@ import (
 	"github.com/DarkonGH/aiChallenge10-agent/internal/agent"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/compact"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/config"
-	"github.com/DarkonGH/aiChallenge10-agent/internal/forex"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/history"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/invariant"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/llm"
@@ -681,54 +680,6 @@ func main() {
 				return mcpManager.StatusJSON(), nil
 			},
 		})
-		// Day 18: the chat model does not have a shell, so a schedule is a
-		// local tool. It blocks the current turn, prints each run live and
-		// returns the final report over all ticks. MCP calls inside use
-		// CallTrusted: the user asked for this job explicitly, and the tool
-		// itself is the trusted orchestrator.
-		addTool(&tools.Tool{
-			Name: "run_forex_schedule",
-			Description: "Запускает проверку курса по расписанию: каждые interval_seconds " +
-				"получает курс через MCP forex и сохраняет его. Если задан summary_every_seconds, " +
-				"дополнительно строит отчёт по ВСЕМ замерам с начала и добавляет текстовую сводку; " +
-				"без этого параметра (или 0) текстовых сводок нет — только финальный числовой отчёт. " +
-				"Работает duration_seconds и блокирует диалог до завершения. " +
-				"delay_seconds откладывает первый запуск, если просят подождать. " +
-				"Используй этот инструмент, когда пользователь просит запустить проверку " +
-				"курсов по расписанию; не вызывай fetch_fx/save_tick вручную для такого сценария. " +
-				"Не заполняй summary_every_seconds, если пользователь не просил сводку.",
-			Parameters: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"pair": map[string]any{
-						"type":        "string",
-						"description": "Валютная пара, по умолчанию USD/RUB",
-					},
-					"interval_seconds": map[string]any{
-						"type":        "integer",
-						"description": "Интервал между проверками в секундах, по умолчанию 5",
-						"minimum":     1,
-					},
-					"delay_seconds": map[string]any{
-						"type":        "integer",
-						"description": "Подождать перед первым запуском, секунд; 0 — сразу",
-						"minimum":     0,
-					},
-					"duration_seconds": map[string]any{
-						"type":        "integer",
-						"description": "Сколько секунд работать, по умолчанию 120; верхнего предела нет, остановить можно Ctrl-C",
-						"minimum":     10,
-					},
-					"summary_every_seconds": map[string]any{
-						"type":        "integer",
-						"description": "0 или не указано — без текстовых сводок; N — отчёт и сводка каждые N секунд",
-						"minimum":     0,
-					},
-				},
-				"additionalProperties": false,
-			},
-			Run: a.runForexSchedule,
-		})
 	}
 	// Универсальный планировщик: список разрешённых инструментов строится
 	// из реестра. Инструмент попадает в него через "schedule" в mcp.json,
@@ -741,8 +692,10 @@ func main() {
 			"все успешные результаты. Используй только для повторяющихся действий; " +
 			"для одного вызова через N секунд или разовой сборки отчёта используй " +
 			"run_tool_once. Разрешены: " + repeatableText + ". " +
-			"delay_seconds откладывает первый запуск. Для сохранения каждого замера forex " +
-			"и текстовой сводки используй run_forex_schedule. Блокирует диалог до завершения.",
+			"delay_seconds откладывает первый запуск. Если нужна периодическая сводка " +
+			"по накопленным данным, задай summary_tool и summary_every_seconds: " +
+			"планировщик сам вызовет этот инструмент и подставит from — начало серии. " +
+			"Блокирует диалог до завершения.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -773,6 +726,20 @@ func main() {
 				"report_every_seconds": map[string]any{
 					"type":        "integer",
 					"description": "Как часто печатать промежуточный отчёт, секунд; только для повторяющегося сценария",
+					"minimum":     1,
+				},
+				"summary_tool": map[string]any{
+					"type":        "string",
+					"description": "Инструмент, который периодически строит сводку по накопленным данным; не заполняй, если сводка не нужна",
+					"enum":        repeatable,
+				},
+				"summary_args": map[string]any{
+					"type":        "object",
+					"description": "Аргументы summary_tool; from подставляется автоматически началом серии",
+				},
+				"summary_every_seconds": map[string]any{
+					"type":        "integer",
+					"description": "Как часто вызывать summary_tool, секунд; по умолчанию 60, если summary_tool задан",
 					"minimum":     1,
 				},
 			},
@@ -1944,12 +1911,15 @@ func (a *app) runToolOnce(raw json.RawMessage) (string, error) {
 // already checked that this connection exists and the tool is read-only.
 func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 	args := struct {
-		Tool        string          `json:"tool"`
-		Args        json.RawMessage `json:"args"`
-		IntervalSec int             `json:"interval_seconds"`
-		DelaySec    int             `json:"delay_seconds"`
-		DurationSec int             `json:"duration_seconds"`
-		ReportEvery int             `json:"report_every_seconds"`
+		Tool            string          `json:"tool"`
+		Args            json.RawMessage `json:"args"`
+		IntervalSec     int             `json:"interval_seconds"`
+		DelaySec        int             `json:"delay_seconds"`
+		DurationSec     int             `json:"duration_seconds"`
+		ReportEvery     int             `json:"report_every_seconds"`
+		SummaryTool     string          `json:"summary_tool"`
+		SummaryArgs     json.RawMessage `json:"summary_args"`
+		SummaryEverySec int             `json:"summary_every_seconds"`
 	}{
 		IntervalSec: 5,
 		DurationSec: 120,
@@ -2008,17 +1978,56 @@ func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 		}
 	}
 
+	args.SummaryTool = strings.TrimSpace(args.SummaryTool)
+	summaryArgs := args.SummaryArgs
+	summaryEvery := time.Duration(0)
+	if args.SummaryTool != "" {
+		summaryMeta, err := a.repeatableMeta(args.SummaryTool)
+		if err != nil {
+			return "", fmt.Errorf("run_tool_schedule: summary_tool: %w", err)
+		}
+		if summaryMeta.Source == "mcp" {
+			if a.mcpClient == nil {
+				return "", fmt.Errorf("run_tool_schedule: MCP не подключён")
+			}
+			if !a.mcpClient.Has(summaryMeta.Server) {
+				return "", fmt.Errorf("run_tool_schedule: MCP-сервер %s не подключён; проверьте mcp.json", summaryMeta.Server)
+			}
+		}
+		if args.SummaryEverySec <= 0 {
+			args.SummaryEverySec = 60
+		}
+		if args.SummaryEverySec > args.DurationSec {
+			args.SummaryEverySec = args.DurationSec
+		}
+		summaryEvery = time.Duration(args.SummaryEverySec) * time.Second
+		if len(summaryArgs) == 0 || string(summaryArgs) == "null" {
+			summaryArgs = json.RawMessage("{}")
+		}
+		var summaryArgObject map[string]any
+		if err := json.Unmarshal(summaryArgs, &summaryArgObject); err != nil {
+			return "", fmt.Errorf("run_tool_schedule: summary_args должен быть JSON-объектом: %w", err)
+		}
+	}
+
 	ctx, cancel := context.WithCancel(a.turnContext())
 	defer cancel()
 
+	summaries := make([]scheduler.ToolResult, 0)
 	results, err := scheduler.RunTool(ctx, a, scheduler.ToolConfig{
-		Tool:        args.Tool,
-		Args:        callArgs,
-		Interval:    time.Duration(args.IntervalSec) * time.Second,
-		Delay:       delay,
-		Duration:    duration,
-		ReportEvery: time.Duration(args.ReportEvery) * time.Second,
-		Log:         a.ui.trace,
+		Tool:         args.Tool,
+		Args:         callArgs,
+		Interval:     time.Duration(args.IntervalSec) * time.Second,
+		Delay:        delay,
+		Duration:     duration,
+		ReportEvery:  time.Duration(args.ReportEvery) * time.Second,
+		SummaryTool:  args.SummaryTool,
+		SummaryArgs:  summaryArgs,
+		SummaryEvery: summaryEvery,
+		Log:          a.ui.trace,
+		OnSummary: func(res scheduler.ToolResult) {
+			summaries = append(summaries, res)
+		},
 	})
 	if err != nil {
 		return "", fmt.Errorf("run_tool_schedule: %w", err)
@@ -2029,11 +2038,13 @@ func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 		Runs            int                    `json:"runs"`
 		DurationSeconds int                    `json:"duration_seconds"`
 		Results         []scheduler.ToolResult `json:"results"`
+		Summaries       []scheduler.ToolResult `json:"summaries,omitempty"`
 	}{
 		Tool:            args.Tool,
 		Runs:            len(results),
 		DurationSeconds: args.DurationSec,
 		Results:         results,
+		Summaries:       summaries,
 	})
 	if err != nil {
 		return "", err
@@ -2063,166 +2074,6 @@ func (a *app) CallTool(ctx context.Context, name string, raw json.RawMessage) (s
 		return "", fmt.Errorf("MCP не подключён")
 	}
 	return a.mcpClient.CallTrusted(ctx, meta.Server, meta.Remote, raw)
-}
-
-// runForexSchedule is the chat-facing wrapper around scheduler.Run. The model
-// chooses the schedule from the user's words; the code validates it, runs the
-// blocking loop and returns the final report. Numbers are computed by forex
-// and scheduler, never by the model.
-func (a *app) runForexSchedule(raw json.RawMessage) (string, error) {
-	args := struct {
-		Pair               string `json:"pair"`
-		IntervalSeconds    int    `json:"interval_seconds"`
-		DelaySeconds       int    `json:"delay_seconds"`
-		DurationSeconds    int    `json:"duration_seconds"`
-		SummaryEverySecond int    `json:"summary_every_seconds"`
-	}{
-		Pair:               "USD/RUB",
-		IntervalSeconds:    5,
-		DurationSeconds:    120,
-		SummaryEverySecond: 0,
-	}
-	if len(raw) > 0 && string(raw) != "null" {
-		if err := json.Unmarshal(raw, &args); err != nil {
-			return "", fmt.Errorf("run_forex_schedule: %w", err)
-		}
-	}
-	base, quote, err := parsePair(args.Pair)
-	if err != nil {
-		return "", fmt.Errorf("run_forex_schedule: %w", err)
-	}
-	if args.IntervalSeconds < 1 {
-		return "", fmt.Errorf("run_forex_schedule: interval_seconds должен быть не меньше 1")
-	}
-	delay, err := optionalSecondsDuration(args.DelaySeconds)
-	if err != nil {
-		return "", fmt.Errorf("run_forex_schedule: delay_seconds: %w", err)
-	}
-	if args.DurationSeconds < 10 {
-		return "", fmt.Errorf("run_forex_schedule: duration_seconds должен быть не меньше 10")
-	}
-	duration, err := secondsDuration(args.DurationSeconds)
-	if err != nil {
-		return "", fmt.Errorf("run_forex_schedule: duration_seconds: %w", err)
-	}
-	if args.SummaryEverySecond < 0 {
-		return "", fmt.Errorf("run_forex_schedule: summary_every_seconds не может быть отрицательным")
-	}
-	if args.SummaryEverySecond > 0 && args.SummaryEverySecond < 10 {
-		return "", fmt.Errorf("run_forex_schedule: summary_every_seconds должен быть 0 или не меньше 10")
-	}
-	if args.SummaryEverySecond > args.DurationSeconds {
-		return "", fmt.Errorf("run_forex_schedule: summary_every_seconds не может быть больше duration_seconds")
-	}
-	if a.mcpClient == nil {
-		return "", fmt.Errorf("run_forex_schedule: MCP не подключён")
-	}
-	if !a.mcpClient.Has("forex") {
-		return "", fmt.Errorf("run_forex_schedule: MCP-сервер forex не подключён; проверьте mcp.json и bin/mcp-forex")
-	}
-
-	var last forex.Report
-	runs := 0
-	summaries := make([]string, 0)
-	var summaryMu sync.Mutex
-	ctx, cancel := context.WithCancel(a.turnContext())
-	defer cancel()
-
-	cfg := scheduler.Config{
-		Server:       "forex",
-		Base:         base,
-		Quote:        quote,
-		Interval:     time.Duration(args.IntervalSeconds) * time.Second,
-		Delay:        delay,
-		Duration:     duration,
-		SummaryEvery: time.Duration(args.SummaryEverySecond) * time.Second,
-		// Runs не ограничивает цикл в режиме Duration, но даёт прогрессу
-		// ожидаемый знаменатель: [запуск 1/24], а не [запуск 1].
-		Runs: args.DurationSeconds / args.IntervalSeconds,
-		Log:  a.ui.trace,
-		OnReport: func(success int, rep forex.Report) {
-			runs = success
-			last = rep
-		},
-	}
-	// Summarize is opt-in: a schedule without an explicit summary request
-	// must not spend a local-model call and must not print [сводка] lines.
-	if args.SummaryEverySecond > 0 {
-		cfg.Summarize = func(ctx context.Context, rep forex.Report) (string, error) {
-			text, err := a.summarizeForexReport(ctx, rep)
-			if err == nil {
-				summaryMu.Lock()
-				summaries = append(summaries, text)
-				summaryMu.Unlock()
-			}
-			return text, err
-		}
-	}
-	if err := scheduler.Run(ctx, a.mcpClient, cfg); err != nil {
-		return "", fmt.Errorf("run_forex_schedule: %w", err)
-	}
-	if runs == 0 {
-		return "", fmt.Errorf("run_forex_schedule: не собрано ни одного замера")
-	}
-
-	out, err := json.Marshal(struct {
-		Runs            int          `json:"runs"`
-		DurationSeconds int          `json:"duration_seconds"`
-		Report          forex.Report `json:"report"`
-		Summaries       []string     `json:"summaries"`
-	}{
-		Runs:            runs,
-		DurationSeconds: args.DurationSeconds,
-		Report:          last,
-		Summaries:       summaries,
-	})
-	if err != nil {
-		return "", err
-	}
-	return string(out), nil
-}
-
-// summarizeForexReport asks the local summary model to describe a report that
-// has already been calculated. The prompt forbids inventing or recalculating
-// numbers: the model is a writer here, not an accountant.
-func (a *app) summarizeForexReport(ctx context.Context, rep forex.Report) (string, error) {
-	if a.summary == nil || !a.summary.Configured() {
-		return "", fmt.Errorf("модель сводки не настроена")
-	}
-	model := config.DefaultSummaryModel()
-	if a.hist != nil && a.hist.SummaryModel() != "" {
-		model = a.hist.SummaryModel()
-	}
-	payload, err := json.Marshal(map[string]any{
-		"pair":  rep.Base + "/" + rep.Quote,
-		"count": rep.Count,
-		"min":   rep.Min,
-		"max":   rep.Max,
-		"avg":   rep.Avg,
-		"delta": rep.Delta,
-		"first": map[string]any{"rate": rep.First.Rate, "at": rep.First.FetchedAt},
-		"last":  map[string]any{"rate": rep.Last.Rate, "at": rep.Last.FetchedAt},
-	})
-	if err != nil {
-		return "", err
-	}
-	system := "Ты — аналитик валютного курса. По готовым агрегатам напиши short summary " +
-		"на русском: 2–3 предложения. Используй только числа из JSON, не пересчитывай их " +
-		"и не выдумывай новых. Скажи направление движения, диапазон и заметность тренда. " +
-		"Не давай инвестиционных рекомендаций и не добавляй заголовков."
-	user := "Агрегаты по всем замерам с начала проверки:\n" + string(payload)
-	resp, err := a.summary.Chat(ctx, model, []llm.Message{
-		{Role: "system", Content: system},
-		{Role: "user", Content: user},
-	}, nil, 0.2)
-	if err != nil {
-		return "", fmt.Errorf("сводка: %w", err)
-	}
-	text := strings.TrimSpace(resp.Content)
-	if text == "" {
-		return "", fmt.Errorf("сводка: пустой ответ модели")
-	}
-	return strings.Join(strings.Fields(text), " "), nil
 }
 
 // secondsDuration converts a user-provided number of seconds without
