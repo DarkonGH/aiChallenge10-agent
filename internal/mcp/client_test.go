@@ -102,6 +102,23 @@ func TestStderrTail(t *testing.T) {
 	}
 }
 
+func TestLockedBufferKeepsTail(t *testing.T) {
+	var b lockedBuffer
+	if n, err := b.Write([]byte(strings.Repeat("a", stderrLimit))); err != nil || n != stderrLimit {
+		t.Fatalf("Write = %d, %v", n, err)
+	}
+	if n, err := b.Write([]byte("TAIL")); err != nil || n != 4 {
+		t.Fatalf("Write tail = %d, %v", n, err)
+	}
+	got := b.String()
+	if len(got) != stderrLimit {
+		t.Fatalf("len(buffer) = %d, want %d", len(got), stderrLimit)
+	}
+	if !strings.HasSuffix(got, "TAIL") {
+		t.Fatalf("buffer tail = %q, want suffix TAIL", got[len(got)-8:])
+	}
+}
+
 func TestCallUnknownServer(t *testing.T) {
 	m := &Manager{}
 	if _, err := m.Call(t.Context(), "nope", "x", json.RawMessage(`{}`)); err == nil {

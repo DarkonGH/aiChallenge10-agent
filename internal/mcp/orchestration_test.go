@@ -100,7 +100,7 @@ func TestStatusReportAndJSON(t *testing.T) {
 		{Name: "broken", Err: errors.New("fork/exec ./bin/mcp-missing: no such file or directory")},
 	}}
 	report := m.StatusReport()
-	if !strings.Contains(report, "- notes: подключён") || !strings.Contains(report, "- broken: недоступен") {
+	if !strings.Contains(report, "- notes: доступен") || !strings.Contains(report, "- broken: недоступен") {
 		t.Fatalf("report = %q", report)
 	}
 	lines := strings.Join(m.StatusLines(), "\n")

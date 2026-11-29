@@ -19,7 +19,8 @@ agent (Go) ──stdio JSON-RPC──> MCP server (Python/Node/Go)
 
 - `internal/mcp/config.go` — поиск и разбор `mcp.json`, `${VAR}`, политика
   апрува.
-- `internal/mcp/client.go` — `Start`, `listTools`, `Register`, `Call`,
+- `internal/mcp/client.go` — `Start` (discovery и закрытие стартовых
+  сессий), `ensureSession`/`closeSession`, `Register`, `Call`,
   `CallTrusted`, `Close`.
 - `internal/mcp/policy.go` — проверка `path_under` и `url_hosts` до вызова.
 - `internal/mcp/guard.go` — санитизация и проверка результата MCP, опциональная
@@ -106,11 +107,12 @@ agent (Go) ──stdio JSON-RPC──> MCP server (Python/Node/Go)
 ./goagent -workdir /tmp/day16-fs/work ...
 ```
 
-В `mcp.json` проекта кроме `fs` и `web` есть свои серверы: `rates`
-(`./bin/mcp-cbr`, курс ЦБ РФ) и `forex` (`./bin/mcp-forex`, Coinbase spot и
-JSONL-журнал). Для демо дня 18 используется отдельный минимальный
-`testdata/day18-mcp.json` только с `forex`, чтобы не поднимать лишние
-процессы.
+В `mcp.json` проекта кроме `fs` и `web` есть `notes` и `docs` (два
+экземпляра `filesystem-mcp` на подкаталоги рабочего каталога), свои серверы
+`rates` (`./bin/mcp-cbr`, курс ЦБ РФ), `forex` (`./bin/mcp-forex`, Coinbase
+spot и JSONL-журнал) и `text` (`./bin/mcp-text`). Для демо дня 18
+используется отдельный минимальный `testdata/day18-mcp.json` только с
+`forex`, чтобы не поднимать лишние процессы.
 
 ## Апрув
 
@@ -186,7 +188,7 @@ MCP-инструмент; по умолчанию выключено. Каждо
 
 ## Оркестрация нескольких серверов (день 20)
 
-`Manager` держит несколько соединений и общий каталог маршрутов
+`Manager` держит каталог серверов и общий каталог маршрутов
 `routes: map[string]Route`. Модель видит `Route.Exposed`, а вызов уходит в
 `Route.Server` / `Route.Remote`. Имя строится как `mcp_<server>_<tool>`,
 санитизируется до `[A-Za-z0-9_-]`, ограничивается 64 символами, а при
@@ -194,15 +196,19 @@ MCP-инструмент; по умолчанию выключено. Каждо
 `read_file` дают `mcp_notes_read_file` и `mcp_docs_read_file`, а не
 перезаписывают друг друга. `ToolRegistry` отклоняет дубль имени.
 
-`Start` поднимает серверы параллельно и сохраняет порядок статусов из
-конфига; `required: true` закрывает уже поднятые соединения и роняет
-запуск, `required: false` добавляет предупреждение. `Close` закрывает
-сессии параллельно и идемпотентен.
+`Start` поднимает серверы параллельно, получает `tools/list` и сразу
+закрывает стартовые сессии: в памяти остаются только схемы. Каждый вызов
+открывает соединение через `ensureSession`, забирает данные и закрывает его
+через `closeSession`; в простое MCP-процессы не работают. `required: true`
+закрывает уже поднятые соединения и роняет запуск, `required: false`
+добавляет предупреждение. `Close` закрывает сессии параллельно и
+идемпотентен.
 
 `StatusReport()` добавляется в системный промпт, `mcp_status` возвращает
-JSON `{servers:[{name,connected,tools,names,error}]}`, а `StatusLines`
-показывает недоступный сервер. Правило 8 промпта требует назвать сервер и
-причину, а не выдумывать результат.
+JSON `{servers:[{name,connected,session,tools,names,error}]}`, где
+`connected` — сервер обнаружен и доступен, `session` — открыт ли процесс
+прямо сейчас. `StatusLines` показывает недоступный сервер. Правило 8
+промпта требует назвать сервер и причину, а не выдумывать результат.
 
 `mcp.json` может задать `schedule` для сервера:
 

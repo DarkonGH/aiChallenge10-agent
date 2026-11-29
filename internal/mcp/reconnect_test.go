@@ -49,22 +49,39 @@ func TestCallRestartsDeadServer(t *testing.T) {
 	defer m.Close()
 
 	srv := m.server("echo")
-	if srv == nil || srv.cmd == nil || srv.cmd.Process == nil {
+	if srv == nil {
+		t.Fatal("echo server was not discovered")
+	}
+	if srv.Session != nil {
+		t.Fatal("startup discovery must close the session")
+	}
+
+	ctx := context.Background()
+	if err := m.ensureSession(ctx, srv); err != nil {
+		t.Fatalf("ensureSession: %v", err)
+	}
+	srv.mu.Lock()
+	cmd := srv.cmd
+	srv.mu.Unlock()
+	if cmd == nil || cmd.Process == nil {
 		t.Fatal("echo server not started")
 	}
-	if err := srv.cmd.Process.Kill(); err != nil {
+	if err := cmd.Process.Kill(); err != nil {
 		t.Fatalf("kill: %v", err)
 	}
 	time.Sleep(100 * time.Millisecond)
 
-	out, err := m.Call(context.Background(), "echo", "echo", json.RawMessage(`{"text":"after restart"}`))
+	out, err := m.Call(ctx, "echo", "echo", json.RawMessage(`{"text":"after restart"}`))
 	if err != nil {
 		t.Fatalf("Call after kill: %v", err)
 	}
 	if out != "after restart" {
 		t.Fatalf("out = %q", out)
 	}
-	if srv.cmd.Process == nil || srv.cmd.Process.Pid == 0 {
-		t.Fatal("server was not restarted")
+	if srv.Session != nil {
+		t.Fatal("session must be closed after the call")
+	}
+	if _, err := m.Call(ctx, "echo", "echo", json.RawMessage(`{"text":"again"}`)); err != nil {
+		t.Fatalf("Call after close: %v", err)
 	}
 }

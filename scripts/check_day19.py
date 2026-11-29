@@ -108,7 +108,11 @@ def main():
     check(os.path.isfile(avg_path), "сценарий 1: файл среднего создан")
     if os.path.isfile(avg_path):
         body = open(avg_path, encoding="utf-8").read()
-        match = re.search(r"Среднее значение:\s*([0-9]+(?:[.,][0-9]+)?)", body)
+        match = re.search(
+            r"средн\w*(?:\s+значени\w*)?\s*:?\s*\*{0,2}\s*([0-9]+(?:[.,][0-9]+)?)",
+            body,
+            re.IGNORECASE,
+        )
         avg = float(match.group(1).replace(",", ".")) if match else 0.0
         check(50.0 <= avg <= 150.0, "сценарий 1: в файле среднее USD/RUB")
         check("средн" in body.lower(), "сценарий 1: в файле есть слово «среднее»")

@@ -30,10 +30,152 @@
       "rules": {
         "read_file": {
           "path_under": "${MCP_FS_ROOT}",
-          "deny_names": [".env", ".env.*", "*.pem", "*.key", "*.p12", "id_rsa*", "id_ed25519*", "credentials*", "secrets*"]
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
         },
         "list_directory": {
           "path_under": "${MCP_FS_ROOT}"
+        }
+      }
+    },
+    {
+      "name": "notes",
+      "command": "uvx",
+      "args": [
+        "--from",
+        "filesystem-mcp",
+        "filesystem-mcp",
+        "${MCP_FS_ROOT}/notes"
+      ],
+      "required": false,
+      "schedule": [
+        "read_file",
+        "list_directory"
+      ],
+      "allow": [
+        "read_file",
+        "list_directory",
+        "list_allowed_directories",
+        "write_file"
+      ],
+      "approval": {
+        "list_allowed_directories": "allow",
+        "list_directory": "ask",
+        "read_file": "ask",
+        "write_file": "ask"
+      },
+      "descriptions": {
+        "list_allowed_directories": "Показать корень заметок",
+        "list_directory": "Показать файлы в каталоге заметок",
+        "read_file": "Прочитать текстовый файл из заметок",
+        "write_file": "Записать текстовый файл в заметок"
+      },
+      "rules": {
+        "read_file": {
+          "path_under": "${MCP_FS_ROOT}/notes",
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
+        },
+        "list_directory": {
+          "path_under": "${MCP_FS_ROOT}/notes"
+        },
+        "write_file": {
+          "path_under": "${MCP_FS_ROOT}/notes",
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
+        }
+      }
+    },
+    {
+      "name": "docs",
+      "command": "uvx",
+      "args": [
+        "--from",
+        "filesystem-mcp",
+        "filesystem-mcp",
+        "${MCP_FS_ROOT}/docs"
+      ],
+      "required": false,
+      "schedule": [
+        "read_file",
+        "list_directory"
+      ],
+      "allow": [
+        "read_file",
+        "list_directory",
+        "list_allowed_directories",
+        "write_file"
+      ],
+      "approval": {
+        "list_allowed_directories": "allow",
+        "list_directory": "ask",
+        "read_file": "ask",
+        "write_file": "ask"
+      },
+      "descriptions": {
+        "list_allowed_directories": "Показать корень документации",
+        "list_directory": "Показать файлы в каталоге документации",
+        "read_file": "Прочитать текстовый файл из документации",
+        "write_file": "Записать текстовый файл в документации"
+      },
+      "rules": {
+        "read_file": {
+          "path_under": "${MCP_FS_ROOT}/docs",
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
+        },
+        "list_directory": {
+          "path_under": "${MCP_FS_ROOT}/docs"
+        },
+        "write_file": {
+          "path_under": "${MCP_FS_ROOT}/docs",
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
         }
       }
     },

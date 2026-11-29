@@ -1,7 +1,6 @@
 package mcp
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -35,26 +34,40 @@ type Server struct {
 	cmd    *exec.Cmd
 	stderr *lockedBuffer
 	mu     sync.Mutex
+	// callMu сериализует вызовы к одному серверу: сессия открывается перед
+	// вызовом и закрывается сразу после, поэтому два параллельных вызова не
+	// должны делить одно соединение и закрывать его друг у друга.
+	callMu sync.Mutex
 }
+
+// stderrLimit — сколько последних байт stderr держим в памяти. Сервер может
+// работать часами и писать предупреждения; неограниченный буфер превратил бы
+// это в утечку. Для диагностики достаточно хвоста.
+const stderrLimit = 32 << 10
 
 // lockedBuffer — stderr дочернего MCP-процесса. Писать в него может
 // дочерний процесс в любой момент, а читать мы будем при ошибке; обычный
 // bytes.Buffer здесь дал бы гонку.
 type lockedBuffer struct {
 	mu sync.Mutex
-	b  bytes.Buffer
+	b  []byte
 }
 
 func (b *lockedBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.b.Write(p)
+	b.b = append(b.b, p...)
+	if len(b.b) > stderrLimit {
+		// Копируем хвост, чтобы старый большой массив мог быть собран GC.
+		b.b = append([]byte(nil), b.b[len(b.b)-stderrLimit:]...)
+	}
+	return len(p), nil
 }
 
 func (b *lockedBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.b.String()
+	return string(b.b)
 }
 
 // Status — итог подключения одного сервера для строки старта.
@@ -129,6 +142,10 @@ func Start(ctx context.Context, cfg Config) (*Manager, error) {
 			for _, tool := range srv.Tools {
 				st.Names = append(st.Names, tool.Name)
 			}
+			// Стартовое соединение нужно только для tools/list: схемы уже
+			// сохранены в srv.Tools. Держать stdio-процесс часами незачем —
+			// сессия откроется заново при первом вызове инструмента.
+			srv.closeSession()
 			outcomes[i] = outcome{srv: srv, st: st}
 		}(i, sc)
 	}
@@ -346,6 +363,17 @@ func (m *Manager) call(ctx context.Context, server, tool string, raw json.RawMes
 		}
 	}
 
+	// Соединение живёт только на время вызова. На старте мы уже получили
+	// схемы через tools/list и закрыли процесс; здесь открываем его снова,
+	// забираем данные и закрываем. Это не даёт держать десятки MCP-процессов
+	// и внешних сессий в простое часами.
+	srv.callMu.Lock()
+	defer srv.callMu.Unlock()
+	if err := m.ensureSession(ctx, srv); err != nil {
+		return "", err
+	}
+	defer srv.closeSession()
+
 	text, err := m.callSession(ctx, srv, tool, args, useGuard)
 	if err == nil {
 		return text, nil
@@ -365,6 +393,48 @@ func (m *Manager) call(ctx context.Context, server, tool string, raw json.RawMes
 		return "", fmt.Errorf("%w%s", err, m.stderrTail(srv))
 	}
 	return text, nil
+}
+
+// ensureSession открывает stdio-сессию, если после стартового discovery она
+// была закрыта. Вызывается только из call под srv.callMu.
+func (m *Manager) ensureSession(ctx context.Context, srv *Server) error {
+	if m.closed.Load() {
+		return fmt.Errorf("MCP уже закрыт")
+	}
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	if srv.Session != nil {
+		return nil
+	}
+	// Close мог начаться, пока мы ждали srv.mu: не открываем соединение,
+	// которое уже никто не закроет.
+	if m.closed.Load() {
+		return fmt.Errorf("MCP уже закрыт")
+	}
+	fresh, err := startServer(ctx, srv.Config)
+	if err != nil {
+		return fmt.Errorf("MCP %s: %w", srv.Name, err)
+	}
+	if m.closed.Load() {
+		_ = fresh.Session.Close()
+		return fmt.Errorf("MCP уже закрыт")
+	}
+	srv.Session = fresh.Session
+	srv.cmd = fresh.cmd
+	srv.stderr = fresh.stderr
+	return nil
+}
+
+// closeSession закрывает соединение, оставляя каталог инструментов. Следующий
+// Call снова откроет процесс через ensureSession.
+func (s *Server) closeSession() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.Session != nil {
+		_ = s.Session.Close()
+		s.Session = nil
+	}
+	s.cmd = nil
 }
 
 // callSession выполняет один вызов на текущей сессии сервера.
@@ -520,6 +590,7 @@ func (m *Manager) StatusLines() []string {
 		if len(st.Names) > 0 {
 			line += " (" + strings.Join(st.Names, ", ") + ")"
 		}
+		line += ", соединение по требованию"
 		out = append(out, line)
 	}
 	return out
@@ -529,6 +600,7 @@ func (m *Manager) StatusLines() []string {
 type StatusView struct {
 	Name      string   `json:"name"`
 	Connected bool     `json:"connected"`
+	Session   bool     `json:"session"`
 	Tools     int      `json:"tools"`
 	Names     []string `json:"names,omitempty"`
 	Error     string   `json:"error,omitempty"`
@@ -544,7 +616,7 @@ func (m *Manager) StatusReport() string {
 			fmt.Fprintf(&b, "- %s: недоступен (%s)\n", st.Name, shortError(st.Err))
 			continue
 		}
-		fmt.Fprintf(&b, "- %s: подключён, инструментов %d\n", st.Name, st.Tools)
+		fmt.Fprintf(&b, "- %s: доступен, инструментов %d (соединение по требованию)\n", st.Name, st.Tools)
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
@@ -553,7 +625,13 @@ func (m *Manager) StatusReport() string {
 func (m *Manager) StatusJSON() string {
 	views := make([]StatusView, 0, len(m.statuses))
 	for _, st := range m.statuses {
-		v := StatusView{Name: st.Name, Connected: st.Err == nil, Tools: st.Tools, Names: st.Names}
+		v := StatusView{
+			Name:      st.Name,
+			Connected: st.Err == nil,
+			Session:   m.hasSession(st.Name),
+			Tools:     st.Tools,
+			Names:     st.Names,
+		}
 		if st.Err != nil {
 			v.Error = shortError(st.Err)
 		}
@@ -564,6 +642,16 @@ func (m *Manager) StatusJSON() string {
 		return fmt.Sprintf(`{"error":%q}`, err.Error())
 	}
 	return string(data)
+}
+
+func (m *Manager) hasSession(name string) bool {
+	srv := m.server(name)
+	if srv == nil {
+		return false
+	}
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	return srv.Session != nil
 }
 
 func shortError(err error) string {
@@ -592,12 +680,7 @@ func (m *Manager) Close() {
 		wg.Add(1)
 		go func(srv *Server) {
 			defer wg.Done()
-			srv.mu.Lock()
-			if srv.Session != nil {
-				_ = srv.Session.Close()
-				srv.Session = nil
-			}
-			srv.mu.Unlock()
+			srv.closeSession()
 		}(srv)
 	}
 	wg.Wait()
