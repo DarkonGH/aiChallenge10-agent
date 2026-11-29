@@ -63,7 +63,7 @@ export LLM_SUMMARY_BASE_URL=http://localhost:11434/v1
 main.go               CLI: флаги, REPL, команды, printContext, офлайн-ветки
 cmd/mcp-cbr/          MCP-сервер курсов ЦБ РФ (день 17)
 cmd/mcp-forex/        MCP-сервер Coinbase spot и JSONL-журнала (день 18)
-cmd/mcp-pipeline/     MCP-сервер search → summarize → save_to_file (день 19)
+cmd/mcp-text/     MCP-сервер search → summarize → save_to_file (день 19)
 cmd/mcp-fetch/        локальный HTTP-fetch MCP (день 17)
 memory_cmd.go         /memory, -memory-report, -import-memory
 profile_cmd.go        /profile: именованные профили, переключение, правка
@@ -82,7 +82,7 @@ internal/forex/       Coinbase spot, append-only JSONL-журнал и отчё�
                       (день 18)
 internal/scheduler/   фоновый цикл fetch → save → read_period → отчёт,
                       а также повторение разрешённого инструмента (день 18)
-internal/pipeline/    цепочка search → summarize → save_to_file и
+internal/text/    цепочка search → summarize → save_to_file и
                       предсказуемая остановка на пустом/ошибке (день 19)
 internal/tools/       реестр инструментов: now, calc, find_riddle (tasks.txt),
                       task_transition — запрос перехода задачи (день 13)
@@ -177,7 +177,7 @@ ANALYSIS.md           отчёт дня 10: сравнение стратеги�
 который уходит в системный промпт, поэтому отсутствие старых значений можно
 проверить напрямую, а не спрашивать модель.
 
-## MCP (дни 16–19)
+## MCP (дни 16–20)
 
 MCP — общая настройка агента, а не только демо. `mcp.json` ищется по
 `-mcp-config` → `MCP_CONFIG` → `./mcp.json` → `~/.config/goagent/mcp.json` →
@@ -185,12 +185,15 @@ MCP — общая настройка агента, а не только дем�
 их инструменты регистрируются как `mcp_<server>_<tool>` и попадают в
 `/tools`, `-script` и после `/new`/`/session`.
 
-`internal/mcp/client.go` подключается через официальный
+MCP `internal/mcp/client.go` подключается через официальный
 `github.com/modelcontextprotocol/go-sdk` (`CommandTransport`, stdio),
 вызывает `tools/list` с курсором и `tools/call`. `allow` — белый список
-инструментов; `write_file` у filesystem-сервера не регистрируется. Схема
-`InputSchema` превращается в `map[string]any`, описание можно перекрыть
-`descriptions`.
+инструментов; если он пуст, регистрируются все. Схема `InputSchema`
+превращается в `map[string]any`, описание можно перекрыть `descriptions`.
+`Manager` держит таблицу `Route`, поэтому одинаковые remote-имена на разных
+серверах получают разные `mcp_<server>_<tool>` и не перезаписывают друг
+друга. `StatusReport` и `mcp_status` показывают подключённые и упавшие
+серверы.
 
 Апрув стоит в коде до `ToolRegistry.Execute`, а не в промпте: `Tool.Approval`
 (`allow/ask/deny`) и `Agent.SetApprover`. `y` — один раз, `n` — отказ
@@ -216,7 +219,7 @@ link-local). `-dump-request <path>` пишет NDJSON тел запросов к
 `session.jsonl`.
 
 Свой MCP-сервер — обычный бинарник в `cmd/`: `mcp-cbr` (курсы ЦБ РФ),
-`mcp-forex` (Coinbase spot + JSONL), `mcp-pipeline` (`search` → `summarize`
+`mcp-forex` (Coinbase spot + JSONL), `mcp-text` (`search` → `summarize`
 → `save_to_file`) и `mcp-fetch` (локальный HTTP). Он запускается как
 дочерний процесс по `mcp.json`, общается по stdio и не является частью
 бинаря `goagent`. Планировщик вызывает такие серверы через
@@ -306,20 +309,41 @@ min/max/avg/delta по **всем** замерам периода, а не по 
 проверка — `scripts/day18-chat.sh` / `scripts/check_day18_chat.py` и
 `scripts/day18-demo.sh` / `scripts/check_day18.py`.
 
+## Оркестрация MCP (день 20)
+
+`Manager` собирает инструменты всех серверов в один `ToolRegistry` и хранит
+`routes: map[string]Route`. Модель видит `Route.Exposed`; вызов уходит в
+`Route.Server`/`Remote`. Имя `mcp_<server>_<tool>` санитизируется до
+`[A-Za-z0-9_-]`, ограничивается 64 символами, при коллизии получает `_2`,
+`_3`. Дубль имени в реестре — ошибка, а не тихая перезапись.
+
+`Start` поднимает серверы параллельно в порядке конфига; `required: true`
+закрывает уже поднятые соединения, `required: false` оставляет warning.
+`Close` параллельный и идемпотентный. `StatusReport` добавляется в промпт,
+`mcp_status` отдаёт JSON, `StatusLines` печатает недоступные серверы.
+Правило 8 запрещает выдумывать результат упавшего сервера.
+
+`schedule` в `mcp.json` помечает инструменты `Repeatable`; enum
+`run_tool_schedule`/`run_tool_once` строится из реестра, а `CallTool`
+маршрутизирует local/MCP по `ToolMeta`. Новый сервер не требует правок
+Go-кода. Демо — `testdata/day20-mcp.json` (`notes`, `docs`, `text`,
+`broken`), `scripts/day20-demo.sh`, checker `scripts/check_day20.py`
+(49 проверок), видео `video/оркестрация-mcp-день-20.mp4`.
+
 ## Композиция MCP (день 19)
 
-`cmd/mcp-pipeline` — один сервер с тремя инструментами: `search` рекурсивно
+`cmd/mcp-text` — один сервер с тремя инструментами: `search` рекурсивно
 ищет по текстовым файлам workdir, `summarize` делает экстрактивное резюме по
-`items`, а `save_to_file` пишет текст внутри `PIPELINE_OUT_DIR`
+`items`, а `save_to_file` пишет текст внутри `TEXT_OUT_DIR`
 (`<workdir>/reports`). Локального `run_pipeline` больше нет: модель сама
 строит цепочку и передаёт данные между вызовами.
 
 Порядок для просьбы «найди, сделай резюме и сохрани»:
 
 ```json
-mcp_pipeline_search({"query": "MCP", "path": "notes"})
-mcp_pipeline_summarize({"items": [...], "max_sentences": 5})
-mcp_pipeline_save_to_file({"path": "mcp-summary.md", "content": "..."})
+mcp_text_search({"query": "MCP", "path": "notes"})
+mcp_text_summarize({"items": [...], "max_sentences": 5})
+mcp_text_save_to_file({"path": "mcp-summary.md", "content": "..."})
 ```
 
 `search` возвращает `items`; их массив целиком передаётся в `summarize`.
@@ -336,10 +360,10 @@ mcp_pipeline_save_to_file({"path": "mcp-summary.md", "content": "..."})
 Пустой `search` и ошибка любого шага возвращаются модели как данные/ошибка,
 а не как повод продолжать. В системный промпт добавлены правила 6 и 7: при
 пустом результате или ошибке не выдумывать данные и не вызывать следующий
-шаг; для цепочки самому передавать `items` из `search` в `summarize`, а
-`summary` — в `content` `save_to_file`.
+шаг; если следующий шаг требует данные предыдущего, передать их явно в
+аргументах.
 
-Флаги `empty`/`fail` остаются тестовыми для MCP-сервера. Актуальное демо —
+Флаги `empty`/`fail` остаются тестовыми для MCP-сервера. Демо дня 19 —
 четыре forex-сценария: успешная цепочка `USD/RUB`, 404 на `USD/ZZZ`,
 деление на ноль и отказ сохранения в `~/secret`. Проверка —
 `scripts/check_day19.py` (**35 проверок**). В демо стоит
@@ -350,8 +374,9 @@ mcp_pipeline_save_to_file({"path": "mcp-summary.md", "content": "..."})
 
 У модели один sandbox, по умолчанию `~/goagent-work`. Его выбирает
 `-workdir`, затем `AGENT_WORK_DIR`, иначе домашний каталог. При старте
-создаются `notes/` и `reports/`; `MCP_FS_ROOT`, `PIPELINE_SEARCH_ROOT` и
-`PIPELINE_OUT_DIR` выставляются из него до запуска MCP-серверов.
+создаются `notes/` и `reports/`; `MCP_FS_ROOT`, `TEXT_SEARCH_ROOT` и
+`TEXT_OUT_DIR` выставляются из него до запуска MCP-серверов (старые
+`PIPELINE_*` остаются алиасами).
 
 `internal/workspace.Resolve` принимает только относительный путь, проверяет
 `Abs`/`Rel` и `EvalSymlinks`, поэтому `..`, абсолютный путь и symlink за

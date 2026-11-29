@@ -65,12 +65,21 @@ type Status struct {
 	Err   error
 }
 
+// Route — соответствие экспортируемого имени инструмента и его места на
+// конкретном MCP-сервере. Модель видит Exposed, а вызов уходит в Server/Remote.
+type Route struct {
+	Exposed string
+	Server  string
+	Remote  string
+}
+
 // Manager держит подключения и регистрирует инструменты в реестре агента.
 type Manager struct {
 	cfg      Config
 	servers  []*Server
 	statuses []Status
 	warnings []string
+	routes   map[string]Route
 	guard    *Guard
 	mu       sync.Mutex
 	closed   atomic.Bool
@@ -91,30 +100,63 @@ func (m *Manager) currentGuard() *Guard {
 	return m.guard
 }
 
-// Start подключается ко всем включённым серверам. Обязательный сервер
-// роняет запуск, необязательный — только добавляет предупреждение.
+// Start подключается ко всем включённым серверам параллельно. Обязательный
+// сервер роняет запуск, необязательный — только добавляет предупреждение;
+// уже поднятые соединения в этом случае закрываются.
 func Start(ctx context.Context, cfg Config) (*Manager, error) {
-	m := &Manager{cfg: cfg}
-	for _, sc := range cfg.Servers {
+	m := &Manager{cfg: cfg, routes: map[string]Route{}}
+
+	type outcome struct {
+		srv *Server
+		st  Status
+		err error
+	}
+	outcomes := make([]outcome, len(cfg.Servers))
+	var wg sync.WaitGroup
+	for i, sc := range cfg.Servers {
 		if !sc.IsEnabled() {
 			continue
 		}
-		srv, err := startServer(ctx, sc)
-		if err != nil {
-			m.statuses = append(m.statuses, Status{Name: sc.Name, Err: err})
-			if sc.Required {
-				m.Close()
-				return nil, fmt.Errorf("MCP %s: %w", sc.Name, err)
+		wg.Add(1)
+		go func(i int, sc ServerConfig) {
+			defer wg.Done()
+			srv, err := startServer(ctx, sc)
+			if err != nil {
+				outcomes[i] = outcome{st: Status{Name: sc.Name, Err: err}, err: err}
+				return
 			}
-			m.warnings = append(m.warnings, fmt.Sprintf("%s: %v", sc.Name, err))
+			st := Status{Name: srv.Name, Tools: len(srv.Tools)}
+			for _, tool := range srv.Tools {
+				st.Names = append(st.Names, tool.Name)
+			}
+			outcomes[i] = outcome{srv: srv, st: st}
+		}(i, sc)
+	}
+	wg.Wait()
+
+	// Сначала собираем все успешные соединения, затем разбираем статусы.
+	// Так обязательный сбой может закрыть и те серверы, которые поднялись
+	// позже него в конфиге: они уже лежат в m.servers.
+	for _, o := range outcomes {
+		if o.srv != nil {
+			m.servers = append(m.servers, o.srv)
+		}
+	}
+	for i, sc := range cfg.Servers {
+		if !sc.IsEnabled() {
 			continue
 		}
-		st := Status{Name: srv.Name, Tools: len(srv.Tools)}
-		for _, tool := range srv.Tools {
-			st.Names = append(st.Names, tool.Name)
+		o := outcomes[i]
+		if o.err != nil {
+			m.statuses = append(m.statuses, o.st)
+			if sc.Required {
+				m.Close()
+				return nil, fmt.Errorf("MCP %s: %w", sc.Name, o.err)
+			}
+			m.warnings = append(m.warnings, fmt.Sprintf("%s: %v", sc.Name, o.err))
+			continue
 		}
-		m.servers = append(m.servers, srv)
-		m.statuses = append(m.statuses, st)
+		m.statuses = append(m.statuses, o.st)
 	}
 	return m, nil
 }
@@ -179,8 +221,13 @@ func listTools(ctx context.Context, session *sdk.ClientSession) ([]*sdk.Tool, er
 	}
 }
 
-// Register добавляет MCP-инструменты в общий реестр агента.
-func (m *Manager) Register(reg *tools.ToolRegistry) {
+// Register добавляет MCP-инструменты в общий реестр агента. Имена
+// санитизируются и дедуплицируются, поэтому два сервера с одинаковым
+// remote-именем (например, read_file) получают разные Exposed-имена.
+func (m *Manager) Register(reg *tools.ToolRegistry) error {
+	if m.routes == nil {
+		m.routes = map[string]Route{}
+	}
 	for _, srv := range m.servers {
 		for _, remote := range srv.Tools {
 			name := remote.Name
@@ -190,17 +237,83 @@ func (m *Manager) Register(reg *tools.ToolRegistry) {
 				// рекламным текстом; конфиг перекрывает его для /tools и модели.
 				description = override
 			}
-			reg.AddMCP(srv.Name, &tools.Tool{
-				Name:        "mcp_" + srv.Name + "_" + name,
+			route := m.addRoute(srv.Name, name)
+			tool := &tools.Tool{
+				Name:        route.Exposed,
 				Description: "MCP " + srv.Name + ": " + description,
 				Parameters:  schemaMap(remote.InputSchema),
+				Remote:      name,
 				Approval:    m.cfg.ApprovalFor(srv.Config, name),
+				Repeatable:  srv.Config.Schedules(name),
 				Run: func(raw json.RawMessage) (string, error) {
 					return m.Call(context.Background(), srv.Name, name, raw)
 				},
-			})
+			}
+			if err := reg.AddMCP(srv.Name, tool); err != nil {
+				return fmt.Errorf("MCP %s/%s: %w", srv.Name, name, err)
+			}
 		}
 	}
+	return nil
+}
+
+// addRoute выбирает уникальное имя для пары сервер/инструмент. Обычный
+// случай — mcp_<server>_<remote>; при совпадении добавляется _2, _3, ...
+func (m *Manager) addRoute(server, remote string) Route {
+	base := sanitizeExportedName("mcp_" + server + "_" + remote)
+	name := base
+	for i := 2; ; i++ {
+		if _, exists := m.routes[name]; !exists {
+			break
+		}
+		suffix := fmt.Sprintf("_%d", i)
+		prefix := base
+		if len(prefix)+len(suffix) > 64 {
+			prefix = prefix[:64-len(suffix)]
+		}
+		name = prefix + suffix
+	}
+	route := Route{Exposed: name, Server: server, Remote: remote}
+	m.routes[name] = route
+	return route
+}
+
+// sanitizeExportedName приводит имя к [A-Za-z0-9_-] и ограничивает длину:
+// разные провайдеры по-разному относятся к не-ASCII и длинным именам.
+func sanitizeExportedName(name string) string {
+	var b strings.Builder
+	for _, r := range name {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '_', r == '-':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('_')
+		}
+	}
+	out := b.String()
+	if out == "" {
+		out = "mcp_tool"
+	}
+	if len(out) > 64 {
+		out = out[:64]
+	}
+	return out
+}
+
+// Route возвращает маршрут по экспортируемому имени.
+func (m *Manager) Route(name string) (Route, bool) {
+	r, ok := m.routes[name]
+	return r, ok
+}
+
+// CallExposed вызывает инструмент по имени, которое видит модель, и сам
+// находит нужное соединение.
+func (m *Manager) CallExposed(ctx context.Context, exposed string, raw json.RawMessage) (string, error) {
+	r, ok := m.routes[exposed]
+	if !ok {
+		return "", fmt.Errorf("MCP-инструмент %q не зарегистрирован", exposed)
+	}
+	return m.Call(ctx, r.Server, r.Remote, raw)
 }
 
 // Call вызывает инструмент MCP после проверки аргументов и прогоняет
@@ -382,11 +495,14 @@ func (m *Manager) server(name string) *Server {
 	return nil
 }
 
-// StatusLines возвращает строки для печати при старте.
+// StatusLines возвращает строки для печати при старте. Недоступные
+// необязательные серверы тоже видны: иначе пользователь не понимает, почему
+// части инструментов нет.
 func (m *Manager) StatusLines() []string {
 	var out []string
 	for _, st := range m.statuses {
 		if st.Err != nil {
+			out = append(out, fmt.Sprintf("MCP %s: недоступен: %s", st.Name, shortError(st.Err)))
 			continue
 		}
 		word := "инструментов"
@@ -409,24 +525,82 @@ func (m *Manager) StatusLines() []string {
 	return out
 }
 
+// StatusView — сериализуемое состояние одного сервера для mcp_status.
+type StatusView struct {
+	Name      string   `json:"name"`
+	Connected bool     `json:"connected"`
+	Tools     int      `json:"tools"`
+	Names     []string `json:"names,omitempty"`
+	Error     string   `json:"error,omitempty"`
+}
+
+// StatusReport возвращает человекочитаемый статус всех серверов. Он
+// добавляется в системный промпт, чтобы модель знала о недоступном сервере
+// до первого вызова и не выдумывала его результат.
+func (m *Manager) StatusReport() string {
+	var b strings.Builder
+	for _, st := range m.statuses {
+		if st.Err != nil {
+			fmt.Fprintf(&b, "- %s: недоступен (%s)\n", st.Name, shortError(st.Err))
+			continue
+		}
+		fmt.Fprintf(&b, "- %s: подключён, инструментов %d\n", st.Name, st.Tools)
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+// StatusJSON возвращает состояние серверов в JSON для инструмента mcp_status.
+func (m *Manager) StatusJSON() string {
+	views := make([]StatusView, 0, len(m.statuses))
+	for _, st := range m.statuses {
+		v := StatusView{Name: st.Name, Connected: st.Err == nil, Tools: st.Tools, Names: st.Names}
+		if st.Err != nil {
+			v.Error = shortError(st.Err)
+		}
+		views = append(views, v)
+	}
+	data, err := json.MarshalIndent(map[string]any{"servers": views}, "", "  ")
+	if err != nil {
+		return fmt.Sprintf(`{"error":%q}`, err.Error())
+	}
+	return string(data)
+}
+
+func shortError(err error) string {
+	if err == nil {
+		return ""
+	}
+	s := strings.TrimSpace(err.Error())
+	if len(s) > 300 {
+		s = s[:300] + "…"
+	}
+	return s
+}
+
 // Warnings возвращает предупреждения о необязательных серверах.
 func (m *Manager) Warnings() []string {
 	return append([]string(nil), m.warnings...)
 }
 
-// Close закрывает все сессии.
+// Close закрывает все сессии параллельно. Повторный вызов безопасен.
 func (m *Manager) Close() {
 	if m.closed.Swap(true) {
 		return
 	}
+	var wg sync.WaitGroup
 	for _, srv := range m.servers {
-		srv.mu.Lock()
-		if srv.Session != nil {
-			_ = srv.Session.Close()
-			srv.Session = nil
-		}
-		srv.mu.Unlock()
+		wg.Add(1)
+		go func(srv *Server) {
+			defer wg.Done()
+			srv.mu.Lock()
+			if srv.Session != nil {
+				_ = srv.Session.Close()
+				srv.Session = nil
+			}
+			srv.mu.Unlock()
+		}(srv)
 	}
+	wg.Wait()
 }
 
 func stderrTail(s string) string {

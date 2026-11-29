@@ -109,10 +109,10 @@ export OPENAI_API_KEY="..."
 защиту дают allowlist, проверка путей/URL и подтверждение пользователя.
 
 В репозитории есть и свои MCP-серверы на Go: `cmd/mcp-cbr` (курс ЦБ РФ),
-`cmd/mcp-forex` (Coinbase spot + JSONL), `cmd/mcp-pipeline` (`search` →
+`cmd/mcp-forex` (Coinbase spot + JSONL), `cmd/mcp-text` (`search` →
 `summarize` → `save_to_file`) и `cmd/mcp-fetch` (локальный HTTP). Они
 запускаются как обычные дочерние процессы по `mcp.json`; `rates`, `forex` и
-`pipeline` уже прописаны в конфиге проекта.
+`text` уже прописаны в конфиге проекта.
 
 ## Планировщик и накопление (день 18)
 
@@ -164,17 +164,37 @@ FOREX_STORE=/tmp/day18/forex.jsonl \
 Чат-демо — `scripts/day18-chat.sh` и `scripts/check_day18_chat.py`; старое
 CLI-демо — `scripts/day18-demo.sh` и `scripts/check_day18.py`.
 
+## Оркестрация MCP (день 20)
+
+Агент держит несколько MCP-соединений и собирает их инструменты в один
+список. Имя `mcp_<server>_<tool>` санитизируется и при коллизии получает
+суффикс `_2`, поэтому `read_file` на серверах `notes` и `docs` — это
+`mcp_notes_read_file` и `mcp_docs_read_file`. Вызов маршрутизируется по
+таблице `Route` в нужное соединение; дубли в реестре отклоняются.
+
+`StatusReport` попадает в системный промпт, инструмент `mcp_status`
+возвращает состояние серверов, а недоступный optional-сервер виден в
+`/mcp` с причиной. `Start` и `Close` работают параллельно; `required:
+true` закрывает уже поднятые соединения.
+
+`schedule` в `mcp.json` делает инструмент доступным
+`run_tool_schedule`/`run_tool_once`; новый сервер не требует правок
+Go-кода. Демо — `testdata/day20-mcp.json` (`notes`, `docs`, `text`,
+недоступный `broken`), сценарии — `scripts/day20-demo.sh`, проверка —
+`scripts/check_day20.py` (49 проверок), видео —
+`video/оркестрация-mcp-день-20.mp4`.
+
 ## Композиция MCP (день 19)
 
-Один MCP-сервер `pipeline` содержит три инструмента: `search` рекурсивно
+Один MCP-сервер `text` содержит три инструмента: `search` рекурсивно
 ищет по текстовым файлам рабочего каталога, `summarize` делает резюме по
 найденным `items`, а `save_to_file` сохраняет текст в файл. Локального
 `run_pipeline` нет — модель сама строит цепочку:
 
 ```json
-mcp_pipeline_search({"query": "MCP", "path": "notes"})
-mcp_pipeline_summarize({"items": [...], "max_sentences": 5})
-mcp_pipeline_save_to_file({"path": "mcp-summary.md", "content": "..."})
+mcp_text_search({"query": "MCP", "path": "notes"})
+mcp_text_summarize({"items": [...], "max_sentences": 5})
+mcp_text_save_to_file({"path": "mcp-summary.md", "content": "..."})
 ```
 
 Если `search` вернул 0 документов, `summarize` не вызывается. Если ошибку
@@ -187,9 +207,9 @@ mcp_pipeline_save_to_file({"path": "mcp-summary.md", "content": "..."})
 `AGENT_WORK_DIR`). Внутри `notes/` и `reports/`; поиск идёт по всему
 каталогу, запись — только в `reports/`. Секреты (`.env*`, `*.pem`, `*.key`,
 `id_rsa*`, `credentials*`), скрытые файлы и бинарники пропускаются.
-`PIPELINE_SEARCH_ROOT` и `PIPELINE_OUT_DIR` выставляются из workdir; старый
-`PIPELINE_NOTES_DIR` остаётся алиасом. Демо — `scripts/day19-demo.sh`:
-четыре сценария forex + pipeline; проверка — `scripts/check_day19.py`
+`TEXT_SEARCH_ROOT` и `TEXT_OUT_DIR` выставляются из workdir; старые
+`PIPELINE_*` остаются алиасами. Демо — `scripts/day19-demo.sh`:
+четыре сценария forex + text; проверка — `scripts/check_day19.py`
 (35 проверок).
 
 ## Цикл агента

@@ -21,11 +21,11 @@ mkdir -p "$DATA" "$REPORTS" bin
 
 GOTOOLCHAIN=local go build -o goagent .
 GOTOOLCHAIN=local go build -o bin/mcp-forex ./cmd/mcp-forex
-GOTOOLCHAIN=local go build -o bin/mcp-pipeline ./cmd/mcp-pipeline
+GOTOOLCHAIN=local go build -o bin/mcp-text ./cmd/mcp-text
 
 FOREX_STORE="$ROOT/forex.jsonl" \
-PIPELINE_SEARCH_ROOT="$WORK" \
-PIPELINE_OUT_DIR="$REPORTS" \
+TEXT_SEARCH_ROOT="$WORK" \
+TEXT_OUT_DIR="$REPORTS" \
 ./goagent \
   -workdir "$WORK" \
   -data "$DATA" \

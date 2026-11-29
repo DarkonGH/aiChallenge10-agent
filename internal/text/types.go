@@ -1,8 +1,8 @@
-// Package pipeline contains the payload types shared by the agent and the
-// mcp-pipeline server. The chain itself is built by the model: there is no
+// Package text contains the payload types shared by the agent and the
+// mcp-text server. The chain itself is built by the model: there is no
 // local orchestrator, so the model passes items from search into summarize
 // and summary from summarize into save_to_file.
-package pipeline
+package text
 
 // Item is one document found by search. Text is the source material for
 // summarize; Snippet is the short preview shown to the model.

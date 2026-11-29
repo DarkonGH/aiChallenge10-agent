@@ -1,4 +1,4 @@
-// Command mcp-pipeline — MCP-сервер из трёх инструментов одного пайплайна.
+// Command mcp-text — MCP-сервер из трёх инструментов одного пайплайна.
 //
 // search находит файлы, summarize делает по ним экстрактивное резюме,
 // save_to_file записывает резюме на диск. Оркестратора в агенте нет:
@@ -22,7 +22,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/DarkonGH/aiChallenge10-agent/internal/pipeline"
+	textpkg "github.com/DarkonGH/aiChallenge10-agent/internal/text"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/workspace"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -35,9 +35,9 @@ type searchArgs struct {
 }
 
 type summarizeArgs struct {
-	Items        []pipeline.Item `json:"items" jsonschema:"документы, полученные от search"`
-	MaxSentences int             `json:"max_sentences,omitempty" jsonschema:"сколько предложений оставить, по умолчанию 5"`
-	Fail         bool            `json:"fail,omitempty" jsonschema:"тестовый режим: вернуть ошибку шага 2"`
+	Items        []textpkg.Item `json:"items" jsonschema:"документы, полученные от search"`
+	MaxSentences int            `json:"max_sentences,omitempty" jsonschema:"сколько предложений оставить, по умолчанию 5"`
+	Fail         bool           `json:"fail,omitempty" jsonschema:"тестовый режим: вернуть ошибку шага 2"`
 }
 
 type saveArgs struct {
@@ -49,7 +49,7 @@ type saveArgs struct {
 
 func main() {
 	server := mcp.NewServer(&mcp.Implementation{
-		Name:    "goagent-pipeline",
+		Name:    "goagent-text",
 		Version: "1.0.0",
 	}, nil)
 
@@ -77,7 +77,7 @@ func main() {
 	}, saveToFile)
 
 	if err := server.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
-		log.Fatalf("mcp-pipeline: %v", err)
+		log.Fatalf("mcp-text: %v", err)
 	}
 }
 
@@ -87,58 +87,58 @@ const (
 	maxSearchTotal     = 20 << 20
 )
 
-func search(_ context.Context, _ *mcp.CallToolRequest, args searchArgs) (*mcp.CallToolResult, pipeline.SearchResult, error) {
+func search(_ context.Context, _ *mcp.CallToolRequest, args searchArgs) (*mcp.CallToolResult, textpkg.SearchResult, error) {
 	query := strings.TrimSpace(args.Query)
 	if query == "" {
-		return nil, pipeline.SearchResult{}, fmt.Errorf("search: пустой query")
+		return nil, textpkg.SearchResult{}, fmt.Errorf("search: пустой query")
 	}
 	root := searchRoot()
 	rootAbs, err := filepath.Abs(root)
 	if err != nil {
-		return nil, pipeline.SearchResult{}, fmt.Errorf("search: рабочий каталог %s: %w", root, err)
+		return nil, textpkg.SearchResult{}, fmt.Errorf("search: рабочий каталог %s: %w", root, err)
 	}
-	result := pipeline.SearchResult{Query: query, Root: rootAbs, Items: make([]pipeline.Item, 0)}
+	result := textpkg.SearchResult{Query: query, Root: rootAbs, Items: make([]textpkg.Item, 0)}
 	if args.Empty {
 		body, err := jsonContent(result)
 		if err != nil {
-			return nil, pipeline.SearchResult{}, err
+			return nil, textpkg.SearchResult{}, err
 		}
 		return body, result, nil
 	}
 
 	terms := tokenize(query)
 	if len(terms) == 0 {
-		return nil, pipeline.SearchResult{}, fmt.Errorf("search: в запросе %q нет слов для поиска", query)
+		return nil, textpkg.SearchResult{}, fmt.Errorf("search: в запросе %q нет слов для поиска", query)
 	}
 
 	base := rootAbs
 	if sub := strings.TrimSpace(args.Path); sub != "" {
 		base, err = workspace.Resolve(rootAbs, sub)
 		if err != nil {
-			return nil, pipeline.SearchResult{}, fmt.Errorf("search: path: %w", err)
+			return nil, textpkg.SearchResult{}, fmt.Errorf("search: path: %w", err)
 		}
 		st, err := os.Stat(base)
 		if err != nil {
-			return nil, pipeline.SearchResult{}, fmt.Errorf("search: каталог %s: %w", sub, err)
+			return nil, textpkg.SearchResult{}, fmt.Errorf("search: каталог %s: %w", sub, err)
 		}
 		if !st.IsDir() {
-			return nil, pipeline.SearchResult{}, fmt.Errorf("search: %q — не каталог", sub)
+			return nil, textpkg.SearchResult{}, fmt.Errorf("search: %q — не каталог", sub)
 		}
 	} else if st, err := os.Stat(rootAbs); err != nil {
 		if os.IsNotExist(err) {
 			body, jsonErr := jsonContent(result)
 			if jsonErr != nil {
-				return nil, pipeline.SearchResult{}, jsonErr
+				return nil, textpkg.SearchResult{}, jsonErr
 			}
 			return body, result, nil
 		}
-		return nil, pipeline.SearchResult{}, fmt.Errorf("search: рабочий каталог %s: %w", rootAbs, err)
+		return nil, textpkg.SearchResult{}, fmt.Errorf("search: рабочий каталог %s: %w", rootAbs, err)
 	} else if !st.IsDir() {
-		return nil, pipeline.SearchResult{}, fmt.Errorf("search: %s — не каталог", rootAbs)
+		return nil, textpkg.SearchResult{}, fmt.Errorf("search: %s — не каталог", rootAbs)
 	}
 
 	type scored struct {
-		item  pipeline.Item
+		item  textpkg.Item
 		score int
 	}
 	var found []scored
@@ -237,7 +237,7 @@ func search(_ context.Context, _ *mcp.CallToolRequest, args searchArgs) (*mcp.Ca
 			id = relSlash
 		}
 		found = append(found, scored{
-			item: pipeline.Item{
+			item: textpkg.Item{
 				ID:      id,
 				Title:   title,
 				Path:    relSlash,
@@ -250,7 +250,7 @@ func search(_ context.Context, _ *mcp.CallToolRequest, args searchArgs) (*mcp.Ca
 		return nil
 	})
 	if err != nil {
-		return nil, pipeline.SearchResult{}, fmt.Errorf("search: обход %s: %w", base, err)
+		return nil, textpkg.SearchResult{}, fmt.Errorf("search: обход %s: %w", base, err)
 	}
 
 	sort.SliceStable(found, func(i, j int) bool {
@@ -276,7 +276,7 @@ func search(_ context.Context, _ *mcp.CallToolRequest, args searchArgs) (*mcp.Ca
 	result.Count = len(result.Items)
 	body, err := jsonContent(result)
 	if err != nil {
-		return nil, pipeline.SearchResult{}, err
+		return nil, textpkg.SearchResult{}, err
 	}
 	return body, result, nil
 }
@@ -318,13 +318,13 @@ func snippetAround(text string, byteIdx, before, after int) string {
 	return s
 }
 
-func summarize(_ context.Context, _ *mcp.CallToolRequest, args summarizeArgs) (*mcp.CallToolResult, pipeline.SummaryResult, error) {
+func summarize(_ context.Context, _ *mcp.CallToolRequest, args summarizeArgs) (*mcp.CallToolResult, textpkg.SummaryResult, error) {
 	if args.Fail {
-		return nil, pipeline.SummaryResult{}, fmt.Errorf(
+		return nil, textpkg.SummaryResult{}, fmt.Errorf(
 			"summarize: тестовый сбой на шаге 2 — обработка остановлена; save_to_file не вызывай")
 	}
 	if len(args.Items) == 0 {
-		return nil, pipeline.SummaryResult{}, fmt.Errorf(
+		return nil, textpkg.SummaryResult{}, fmt.Errorf(
 			"summarize: пустой список items — search ничего не вернул; следующий шаг не выполняй")
 	}
 
@@ -378,7 +378,7 @@ func summarize(_ context.Context, _ *mcp.CallToolRequest, args summarizeArgs) (*
 		}
 	}
 	if len(sentences) == 0 {
-		return nil, pipeline.SummaryResult{}, fmt.Errorf(
+		return nil, textpkg.SummaryResult{}, fmt.Errorf(
 			"summarize: в items нет текста для резюме — save_to_file не вызывай")
 	}
 
@@ -388,7 +388,7 @@ func summarize(_ context.Context, _ *mcp.CallToolRequest, args summarizeArgs) (*
 		fmt.Fprintf(&b, "- %s\n", sentence)
 	}
 
-	result := pipeline.SummaryResult{
+	result := textpkg.SummaryResult{
 		Count:     len(args.Items),
 		Summary:   strings.TrimRight(b.String(), "\n"),
 		Sentences: sentences,
@@ -396,39 +396,39 @@ func summarize(_ context.Context, _ *mcp.CallToolRequest, args summarizeArgs) (*
 	}
 	body, err := jsonContent(result)
 	if err != nil {
-		return nil, pipeline.SummaryResult{}, err
+		return nil, textpkg.SummaryResult{}, err
 	}
 	return body, result, nil
 }
 
-func saveToFile(_ context.Context, _ *mcp.CallToolRequest, args saveArgs) (*mcp.CallToolResult, pipeline.SaveResult, error) {
+func saveToFile(_ context.Context, _ *mcp.CallToolRequest, args saveArgs) (*mcp.CallToolResult, textpkg.SaveResult, error) {
 	if args.Fail {
-		return nil, pipeline.SaveResult{}, fmt.Errorf(
+		return nil, textpkg.SaveResult{}, fmt.Errorf(
 			"save_to_file: тестовый сбой на шаге 3 — файл не создан")
 	}
 	contentText := strings.TrimSpace(args.Content)
 	if contentText == "" {
-		return nil, pipeline.SaveResult{}, fmt.Errorf(
+		return nil, textpkg.SaveResult{}, fmt.Errorf(
 			"save_to_file: пустой content — сохранять нечего; цепочка остановлена")
 	}
 
 	out := outDir()
 	if strings.TrimSpace(args.Path) == "" {
-		return nil, pipeline.SaveResult{}, fmt.Errorf("save_to_file: path обязателен")
+		return nil, textpkg.SaveResult{}, fmt.Errorf("save_to_file: path обязателен")
 	}
 	full, err := workspace.Resolve(out, args.Path)
 	if err != nil {
-		return nil, pipeline.SaveResult{}, fmt.Errorf("save_to_file: %w", err)
+		return nil, textpkg.SaveResult{}, fmt.Errorf("save_to_file: %w", err)
 	}
 	rel, err := workspace.Rel(out, full)
 	if err != nil {
-		return nil, pipeline.SaveResult{}, fmt.Errorf("save_to_file: %w", err)
+		return nil, textpkg.SaveResult{}, fmt.Errorf("save_to_file: %w", err)
 	}
 	if workspace.HasSecretComponent(rel) {
-		return nil, pipeline.SaveResult{}, fmt.Errorf("save_to_file: путь %q похож на секрет; запись запрещена", rel)
+		return nil, textpkg.SaveResult{}, fmt.Errorf("save_to_file: путь %q похож на секрет; запись запрещена", rel)
 	}
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-		return nil, pipeline.SaveResult{}, fmt.Errorf("save_to_file: каталог: %w", err)
+		return nil, textpkg.SaveResult{}, fmt.Errorf("save_to_file: каталог: %w", err)
 	}
 
 	data := []byte(args.Content)
@@ -436,7 +436,7 @@ func saveToFile(_ context.Context, _ *mcp.CallToolRequest, args saveArgs) (*mcp.
 		data = append(data, '\n')
 	}
 	if err := os.WriteFile(full, data, 0o644); err != nil {
-		return nil, pipeline.SaveResult{}, fmt.Errorf("save_to_file: запись %s: %w", full, err)
+		return nil, textpkg.SaveResult{}, fmt.Errorf("save_to_file: запись %s: %w", full, err)
 	}
 	sum := sha256.Sum256(data)
 	format := strings.TrimSpace(args.Format)
@@ -444,7 +444,7 @@ func saveToFile(_ context.Context, _ *mcp.CallToolRequest, args saveArgs) (*mcp.
 		format = "markdown"
 	}
 
-	result := pipeline.SaveResult{
+	result := textpkg.SaveResult{
 		Saved:  true,
 		Path:   rel,
 		Bytes:  len(data),
@@ -453,29 +453,30 @@ func saveToFile(_ context.Context, _ *mcp.CallToolRequest, args saveArgs) (*mcp.
 	}
 	body, err := jsonContent(result)
 	if err != nil {
-		return nil, pipeline.SaveResult{}, err
+		return nil, textpkg.SaveResult{}, err
 	}
 	return body, result, nil
 }
 
 func searchRoot() string {
-	if dir := strings.TrimSpace(os.Getenv("PIPELINE_SEARCH_ROOT")); dir != "" {
-		return dir
-	}
-	if dir := strings.TrimSpace(os.Getenv("PIPELINE_NOTES_DIR")); dir != "" {
-		return dir
+	for _, key := range []string{"TEXT_SEARCH_ROOT", "PIPELINE_SEARCH_ROOT", "TEXT_NOTES_DIR", "PIPELINE_NOTES_DIR"} {
+		if dir := strings.TrimSpace(os.Getenv(key)); dir != "" {
+			return dir
+		}
 	}
 	if st, err := os.Stat("testdata/day19-notes"); err == nil && st.IsDir() {
 		return "testdata/day19-notes"
 	}
-	return filepath.Join(homeDir(), ".local", "share", "goagent", "pipeline", "notes")
+	return filepath.Join(homeDir(), ".local", "share", "goagent", "text", "notes")
 }
 
 func outDir() string {
-	if dir := strings.TrimSpace(os.Getenv("PIPELINE_OUT_DIR")); dir != "" {
-		return dir
+	for _, key := range []string{"TEXT_OUT_DIR", "PIPELINE_OUT_DIR"} {
+		if dir := strings.TrimSpace(os.Getenv(key)); dir != "" {
+			return dir
+		}
 	}
-	return filepath.Join(homeDir(), ".local", "share", "goagent", "pipeline", "reports")
+	return filepath.Join(homeDir(), ".local", "share", "goagent", "text", "reports")
 }
 
 func homeDir() string {
@@ -499,7 +500,7 @@ func isCodePath(path string) bool {
 
 // codeLines turns the snippet around the match into a few short file:line
 // bullets. Code is not prose: sentence splitting on dots would cut it badly.
-func codeLines(item pipeline.Item) []string {
+func codeLines(item textpkg.Item) []string {
 	text := item.Snippet
 	if strings.TrimSpace(text) == "" {
 		text = item.Text

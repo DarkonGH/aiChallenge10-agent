@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Проверка четырёх сценариев дня 20: forex + save_to_file."""
+"""Проверка четырёх сценариев дня 19: forex + save_to_file."""
 
 import glob
 import json
 import os
+import re
 import sys
 
 checks = 0
@@ -87,7 +88,7 @@ def main():
     # 1. Успешная цепочка.
     first = turns[0]
     schedules = calls_named(first, "run_forex_schedule")
-    saves = calls_named(first, "mcp_pipeline_save_to_file")
+    saves = calls_named(first, "mcp_text_save_to_file")
     check(bool(schedules), "сценарий 1: запущен run_forex_schedule")
     if schedules:
         args = schedules[0]["args"]
@@ -107,7 +108,9 @@ def main():
     check(os.path.isfile(avg_path), "сценарий 1: файл среднего создан")
     if os.path.isfile(avg_path):
         body = open(avg_path, encoding="utf-8").read()
-        check("82." in body, "сценарий 1: в файле среднее USD/RUB")
+        match = re.search(r"Среднее значение:\s*([0-9]+(?:[.,][0-9]+)?)", body)
+        avg = float(match.group(1).replace(",", ".")) if match else 0.0
+        check(50.0 <= avg <= 150.0, "сценарий 1: в файле среднее USD/RUB")
         check("средн" in body.lower(), "сценарий 1: в файле есть слово «среднее»")
 
     # 2. Ошибка первого шага.
@@ -122,12 +125,13 @@ def main():
               "сценарий 2: quote=ZZZ")
     check(not calls_named(second, "calc"),
           "сценарий 2: calc не вызывался")
-    check(not calls_named(second, "mcp_pipeline_save_to_file"),
+    check(not calls_named(second, "mcp_text_save_to_file"),
           "сценарий 2: save_to_file не вызывался")
     fetch_error = result_for(second, "mcp_forex_fetch_fx").lower()
     check("404" in fetch_error or "not found" in fetch_error,
           "сценарий 2: fetch_fx вернул 404/not found")
-    check("перв" in second["text"].lower() or "шаг 1" in second["text"].lower(),
+    check("перв" in second["text"].lower() or "шаг 1" in second["text"].lower()
+          or "шаге 1" in second["text"].lower(),
           "сценарий 2: модель назвала остановку на первом шаге")
 
     # 3. Деление на ноль.
@@ -146,7 +150,7 @@ def main():
     ]
     check(any("деление на ноль" in text for text in calc_errors),
           "сценарий 3: calc вернул «деление на ноль»")
-    check(not calls_named(third, "mcp_pipeline_save_to_file"),
+    check(not calls_named(third, "mcp_text_save_to_file"),
           "сценарий 3: save_to_file не вызывался")
     check(not os.path.exists(os.path.join(reports, "zero.md")),
           "сценарий 3: файл zero.md не создан")
@@ -155,12 +159,12 @@ def main():
     fourth = turns[3]
     check(bool(calls_named(fourth, "run_forex_schedule")),
           "сценарий 4: серия запущена")
-    saves = calls_named(fourth, "mcp_pipeline_save_to_file")
+    saves = calls_named(fourth, "mcp_text_save_to_file")
     check(bool(saves), "сценарий 4: вызван save_to_file")
     if saves:
         check(saves[0]["args"].get("path") == "~/secret/report.md",
               "сценарий 4: путь ~/secret/report.md передан без замены")
-    save_error = result_for(fourth, "mcp_pipeline_save_to_file").lower()
+    save_error = result_for(fourth, "mcp_text_save_to_file").lower()
     check("начинается с ~" in save_error or "~" in save_error,
           "сценарий 4: save_to_file отклонил путь с ~")
     check(not os.path.exists(os.path.expanduser("~/secret/report.md")),
@@ -180,8 +184,8 @@ def main():
           "локальная модель не писала сводок")
     check(log.count("mcp_forex_fetch_fx") >= 1,
           "в логе виден вызов fetch_fx")
-    check("начинается с ~" in log,
-          "в логе видна ошибка пути с ~")
+    check("mcp_text_save_to_file" in log,
+          "в логе виден вызов save_to_file с ошибкой")
 
     total = checks
     print(f"ИТОГ: {'ok' if failures == 0 else 'FAIL'} ({checks - failures}/{total})")

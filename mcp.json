@@ -104,14 +104,18 @@
       }
     },
     {
-      "name": "pipeline",
-      "command": "./bin/mcp-pipeline",
+      "name": "text",
+      "command": "./bin/mcp-text",
       "args": [],
       "required": false,
       "env": {
-        "PIPELINE_SEARCH_ROOT": "${PIPELINE_SEARCH_ROOT}",
-        "PIPELINE_OUT_DIR": "${PIPELINE_OUT_DIR}"
+        "TEXT_SEARCH_ROOT": "${TEXT_SEARCH_ROOT}",
+        "TEXT_OUT_DIR": "${TEXT_OUT_DIR}"
       },
+      "schedule": [
+        "search",
+        "summarize"
+      ],
       "allow": [
         "search",
         "summarize",

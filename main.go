@@ -515,7 +515,7 @@ func main() {
 
 	// The model gets one sandbox directory, outside the source tree. MCP
 	// servers receive its subpaths through the environment, so filesystem and
-	// pipeline tools cannot reach the rest of the disk.
+	// text tools cannot reach the rest of the disk.
 	workRoot, err := workspace.ResolveRoot(*workdirFlag)
 	if err != nil {
 		fatalf("workdir: %v", err)
@@ -527,6 +527,8 @@ func main() {
 	os.Setenv("MCP_FS_ROOT", workRoot)
 	os.Setenv("PIPELINE_SEARCH_ROOT", workRoot)
 	os.Setenv("PIPELINE_OUT_DIR", filepath.Join(workRoot, "reports"))
+	os.Setenv("TEXT_SEARCH_ROOT", workRoot)
+	os.Setenv("TEXT_OUT_DIR", filepath.Join(workRoot, "reports"))
 	fmt.Printf("рабочий каталог: %s\n", workRoot)
 
 	// MCP is discovered and connected after the offline branches: listing
@@ -549,12 +551,18 @@ func main() {
 				fatalf("%v (отключить MCP: -no-mcp)", err)
 			}
 			defer mcpManager.Close()
+			registerShutdown(mcpManager.Close)
 			for _, line := range mcpManager.StatusLines() {
 				fmt.Println(line)
 			}
 			for _, warning := range mcpManager.Warnings() {
 				fmt.Fprintf(os.Stderr, "MCP: %s\n", warning)
 			}
+		}
+	}
+	if mcpManager != nil {
+		if report := mcpManager.StatusReport(); report != "" {
+			system = strings.TrimRight(system, "\n") + "\n\nСостояние MCP-серверов:\n" + report
 		}
 	}
 
@@ -649,14 +657,36 @@ func main() {
 		stdin:        bufio.NewReader(os.Stdin),
 		ui:           &ui{tty: isTerminal(os.Stdout)},
 	}
+	addTool := func(t *tools.Tool) {
+		if err := a.tools.Add(t); err != nil {
+			fatalf("инструмент %s: %v", t.Name, err)
+		}
+	}
 	if mcpManager != nil {
-		mcpManager.Register(a.tools)
+		if err := mcpManager.Register(a.tools); err != nil {
+			fatalf("%v", err)
+		}
+		addTool(&tools.Tool{
+			Name: "mcp_status",
+			Description: "Показывает состояние всех MCP-серверов: имя, подключён ли, " +
+				"сколько инструментов и причина ошибки. Используй, когда нужно проверить " +
+				"доступность сервера или понять, почему инструмент не сработал. Аргументов не требует.",
+			Parameters: map[string]any{
+				"type":                 "object",
+				"properties":           map[string]any{},
+				"additionalProperties": false,
+			},
+			Approval: "allow",
+			Run: func(json.RawMessage) (string, error) {
+				return mcpManager.StatusJSON(), nil
+			},
+		})
 		// Day 18: the chat model does not have a shell, so a schedule is a
 		// local tool. It blocks the current turn, prints each run live and
 		// returns the final report over all ticks. MCP calls inside use
 		// CallTrusted: the user asked for this job explicitly, and the tool
 		// itself is the trusted orchestrator.
-		a.tools.Add(&tools.Tool{
+		addTool(&tools.Tool{
 			Name: "run_forex_schedule",
 			Description: "Запускает проверку курса по расписанию: каждые interval_seconds " +
 				"получает курс через MCP forex и сохраняет его. Если задан summary_every_seconds, " +
@@ -700,21 +730,17 @@ func main() {
 			Run: a.runForexSchedule,
 		})
 	}
-	// Day 19: the three pipeline tools are exposed as ordinary MCP tools.
-	// There is deliberately no local run_pipeline macro: the model must build
-	// the chain itself, passing search.items into summarize and
-	// summarize.summary into save_to_file.
-	// Универсальный планировщик намеренно ограничен безопасными инструментами:
-	// арифметикой и двумя read-only источниками курсов. Он не даёт модели
-	// запускать в фоне произвольный MCP-инструмент.
-	a.tools.Add(&tools.Tool{
+	// Универсальный планировщик: список разрешённых инструментов строится
+	// из реестра. Инструмент попадает в него через "schedule" в mcp.json,
+	// поэтому новый MCP-сервер не требует правок Go-кода.
+	repeatable := a.tools.RepeatableNames()
+	repeatableText := strings.Join(repeatable, ", ")
+	addTool(&tools.Tool{
 		Name: "run_tool_schedule",
 		Description: "Повторяет один разрешённый инструмент по расписанию и возвращает " +
 			"все успешные результаты. Используй только для повторяющихся действий; " +
 			"для одного вызова через N секунд или разовой сборки отчёта используй " +
-			"run_tool_once. Разрешены: calc, mcp_rates_currency_rate " +
-			"(курс ЦБ РФ), mcp_forex_fetch_fx (рыночный курс), mcp_forex_read_period " +
-			"(summary:true даёт агрегат по журналу) и mcp_forex_list_periods (серии журнала). " +
+			"run_tool_once. Разрешены: " + repeatableText + ". " +
 			"delay_seconds откладывает первый запуск. Для сохранения каждого замера forex " +
 			"и текстовой сводки используй run_forex_schedule. Блокирует диалог до завершения.",
 		Parameters: map[string]any{
@@ -723,11 +749,11 @@ func main() {
 				"tool": map[string]any{
 					"type":        "string",
 					"description": "Какой инструмент вызывать по расписанию",
-					"enum":        []string{"calc", "mcp_rates_currency_rate", "mcp_forex_fetch_fx", "mcp_forex_read_period", "mcp_forex_list_periods"},
+					"enum":        repeatable,
 				},
 				"args": map[string]any{
 					"type":        "object",
-					"description": "Аргументы инструмента: для calc — {\"expr\":\"...\"}, для rates — {\"currency\":\"USD\",\"date\":\"20.11.2026\"}, для forex — {\"base\":\"USD\",\"quote\":\"RUB\"}, для read_period — {\"from\":\"...\",\"to\":\"...\",\"quote\":\"RUB\",\"summary\":true}",
+					"description": "Аргументы выбранного инструмента; схема — в его описании",
 				},
 				"interval_seconds": map[string]any{
 					"type":        "integer",
@@ -742,12 +768,12 @@ func main() {
 				"duration_seconds": map[string]any{
 					"type":        "integer",
 					"description": "Сколько секунд повторять вызовы; только для повторяющегося сценария, верхнего предела нет",
-					"minimum":     10,
+					"minimum":     1,
 				},
 				"report_every_seconds": map[string]any{
 					"type":        "integer",
 					"description": "Как часто печатать промежуточный отчёт, секунд; только для повторяющегося сценария",
-					"minimum":     10,
+					"minimum":     1,
 				},
 			},
 			"required":             []string{"tool"},
@@ -758,24 +784,23 @@ func main() {
 	// One-shot path for «сделай это через 30 секунд» and «собери отчёт один
 	// раз». Without it the model used run_tool_schedule with a fake calc timer
 	// or filled interval/duration/report that the user never asked for.
-	a.tools.Add(&tools.Tool{
+	addTool(&tools.Tool{
 		Name: "run_tool_once",
 		Description: "Выполняет один разрешённый инструмент один раз, при необходимости " +
 			"после delay_seconds. Используй для просьб «через N секунд», «один раз», " +
 			"«собери отчёт сейчас/через N секунд». Для повторяющихся вызовов используй " +
-			"run_tool_schedule. Разрешены: calc, mcp_rates_currency_rate, mcp_forex_fetch_fx, " +
-			"mcp_forex_read_period (summary:true) и mcp_forex_list_periods.",
+			"run_tool_schedule. Разрешены: " + repeatableText + ".",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"tool": map[string]any{
 					"type":        "string",
 					"description": "Какой инструмент вызвать один раз",
-					"enum":        []string{"calc", "mcp_rates_currency_rate", "mcp_forex_fetch_fx", "mcp_forex_read_period", "mcp_forex_list_periods"},
+					"enum":        repeatable,
 				},
 				"args": map[string]any{
 					"type":        "object",
-					"description": "Аргументы инструмента: для read_period — {\"from\":\"...\",\"to\":\"...\",\"quote\":\"RUB\",\"summary\":true}",
+					"description": "Аргументы выбранного инструмента; схема — в его описании",
 				},
 				"delay_seconds": map[string]any{
 					"type":        "integer",
@@ -1825,19 +1850,17 @@ func isTerminal(f *os.File) bool {
 	return fi.Mode()&os.ModeCharDevice != 0
 }
 
-// scheduledTool maps a model-facing name to the local registry or MCP server.
-// Empty server means a local tool.
-type scheduledTool struct {
-	Server string
-	Remote string
-}
-
-var scheduledTools = map[string]scheduledTool{
-	"calc":                    {},
-	"mcp_rates_currency_rate": {Server: "rates", Remote: "currency_rate"},
-	"mcp_forex_fetch_fx":      {Server: "forex", Remote: "fetch_fx"},
-	"mcp_forex_read_period":   {Server: "forex", Remote: "read_period"},
-	"mcp_forex_list_periods":  {Server: "forex", Remote: "list_periods"},
+// repeatableMeta checks that the model-selected tool is registered and marked
+// repeatable in mcp.json (or is a local repeatable tool such as calc).
+func (a *app) repeatableMeta(name string) (tools.ToolMeta, error) {
+	meta, ok := a.tools.Meta(name)
+	if !ok {
+		return tools.ToolMeta{}, fmt.Errorf("инструмент %q не найден; доступны: %s", name, strings.Join(a.tools.RepeatableNames(), ", "))
+	}
+	if !meta.Repeatable {
+		return tools.ToolMeta{}, fmt.Errorf("инструмент %q не разрешён для планировщика; доступны: %s", name, strings.Join(a.tools.RepeatableNames(), ", "))
+	}
+	return meta, nil
 }
 
 // runToolOnce is the one-shot wrapper: «через 30 секунд», «собери отчёт один
@@ -1858,9 +1881,9 @@ func (a *app) runToolOnce(raw json.RawMessage) (string, error) {
 	if args.Tool == "" {
 		return "", fmt.Errorf("run_tool_once: tool обязателен")
 	}
-	meta, ok := scheduledTools[args.Tool]
-	if !ok {
-		return "", fmt.Errorf("run_tool_once: инструмент %q не разрешён; доступны: calc, mcp_rates_currency_rate, mcp_forex_fetch_fx, mcp_forex_read_period, mcp_forex_list_periods", args.Tool)
+	meta, err := a.repeatableMeta(args.Tool)
+	if err != nil {
+		return "", fmt.Errorf("run_tool_once: %w", err)
 	}
 	delay, err := optionalSecondsDuration(args.DelaySeconds)
 	if err != nil {
@@ -1874,10 +1897,7 @@ func (a *app) runToolOnce(raw json.RawMessage) (string, error) {
 	if err := json.Unmarshal(callArgs, &argObject); err != nil {
 		return "", fmt.Errorf("run_tool_once: args должен быть JSON-объектом: %w", err)
 	}
-	if meta.Server == "" && args.Tool != "calc" {
-		return "", fmt.Errorf("run_tool_once: локальный инструмент %q не поддержан", args.Tool)
-	}
-	if meta.Server != "" {
+	if meta.Source == "mcp" {
 		if a.mcpClient == nil {
 			return "", fmt.Errorf("run_tool_once: MCP не подключён")
 		}
@@ -1918,10 +1938,10 @@ func (a *app) runToolOnce(raw json.RawMessage) (string, error) {
 	return string(out), nil
 }
 
-// runToolSchedule is the generic, deliberately narrow scheduler: the model may
-// repeat only arithmetic and read-only rate tools. It never accepts an
-// arbitrary tool name, and MCP calls use CallTrusted because the tool list is
-// fixed by code, not by the model.
+// runToolSchedule is the generic scheduler. It accepts any tool marked
+// repeatable in the registry, which is configured per MCP server in mcp.json
+// or set on a local tool. MCP calls use CallTrusted because the registry
+// already checked that this connection exists and the tool is read-only.
 func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 	args := struct {
 		Tool        string          `json:"tool"`
@@ -1944,9 +1964,9 @@ func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 	if args.Tool == "" {
 		return "", fmt.Errorf("run_tool_schedule: tool обязателен")
 	}
-	meta, ok := scheduledTools[args.Tool]
-	if !ok {
-		return "", fmt.Errorf("run_tool_schedule: инструмент %q не разрешён; доступны: calc, mcp_rates_currency_rate, mcp_forex_fetch_fx, mcp_forex_read_period, mcp_forex_list_periods", args.Tool)
+	meta, err := a.repeatableMeta(args.Tool)
+	if err != nil {
+		return "", fmt.Errorf("run_tool_schedule: %w", err)
 	}
 	if args.IntervalSec < 1 {
 		return "", fmt.Errorf("run_tool_schedule: interval_seconds должен быть не меньше 1")
@@ -1955,8 +1975,8 @@ func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("run_tool_schedule: delay_seconds: %w", err)
 	}
-	if args.DurationSec < 10 {
-		return "", fmt.Errorf("run_tool_schedule: duration_seconds должен быть не меньше 10")
+	if args.DurationSec < 1 {
+		return "", fmt.Errorf("run_tool_schedule: duration_seconds должен быть не меньше 1")
 	}
 	duration, err := secondsDuration(args.DurationSec)
 	if err != nil {
@@ -1965,8 +1985,8 @@ func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 	if args.ReportEvery <= 0 {
 		args.ReportEvery = 60
 	}
-	if args.ReportEvery < 10 {
-		return "", fmt.Errorf("run_tool_schedule: report_every_seconds должен быть не меньше 10")
+	if args.ReportEvery < 1 {
+		return "", fmt.Errorf("run_tool_schedule: report_every_seconds должен быть не меньше 1")
 	}
 	if args.ReportEvery > args.DurationSec {
 		args.ReportEvery = args.DurationSec
@@ -1979,10 +1999,7 @@ func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 	if err := json.Unmarshal(callArgs, &argObject); err != nil {
 		return "", fmt.Errorf("run_tool_schedule: args должен быть JSON-объектом: %w", err)
 	}
-	if meta.Server == "" && args.Tool != "calc" {
-		return "", fmt.Errorf("run_tool_schedule: локальный инструмент %q не поддержан", args.Tool)
-	}
-	if meta.Server != "" {
+	if meta.Source == "mcp" {
 		if a.mcpClient == nil {
 			return "", fmt.Errorf("run_tool_schedule: MCP не подключён")
 		}
@@ -2024,14 +2041,15 @@ func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 	return string(out), nil
 }
 
-// CallTool implements scheduler.ToolCaller. The allowed set is checked again
-// here, so even an internal caller cannot expand it by passing another name.
+// CallTool implements scheduler.ToolCaller. The repeatable flag is checked
+// again here, so even an internal caller cannot expand the set by passing
+// another name. Local and MCP tools go through the same registry metadata.
 func (a *app) CallTool(ctx context.Context, name string, raw json.RawMessage) (string, error) {
-	meta, ok := scheduledTools[name]
-	if !ok {
-		return "", fmt.Errorf("инструмент %q не разрешён для планировщика", name)
+	meta, err := a.repeatableMeta(name)
+	if err != nil {
+		return "", err
 	}
-	if meta.Server == "" {
+	if meta.Source != "mcp" {
 		call := llm.ToolCall{ID: "schedule", Type: "function"}
 		call.Function.Name = name
 		call.Function.Arguments = string(raw)
@@ -2246,7 +2264,27 @@ func parsePair(value string) (string, string, error) {
 	return base, quote, nil
 }
 
+var (
+	shutdownOnce  sync.Once
+	shutdownFuncs []func()
+)
+
+// registerShutdown adds a cleanup that must run even if fatalf calls os.Exit.
+// Normal exits still use the usual defers; cleanups must be idempotent.
+func registerShutdown(f func()) {
+	shutdownFuncs = append(shutdownFuncs, f)
+}
+
+func runShutdown() {
+	shutdownOnce.Do(func() {
+		for i := len(shutdownFuncs) - 1; i >= 0; i-- {
+			shutdownFuncs[i]()
+		}
+	})
+}
+
 func fatalf(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, "ошибка: "+format+"\n", args...)
+	runShutdown()
 	os.Exit(1)
 }
