@@ -224,10 +224,10 @@ JSON `{servers:[{name,connected,session,tools,names,error}]}`, где
 `ToolMeta.Server`/`Remote`. Новый сервер не требует правок Go-кода.
 
 Демо — `testdata/day20-mcp.json`: `notes` и `docs` (два экземпляра
-`filesystem-mcp` с одинаковым `read_file`), `text` и недоступный `broken`.
+`filesystem-mcp` с одинаковым `read_file`), `text`, `forex`, `forex_summary` и недоступный `broken`.
 Сценарии: длинный флоу с `calc` и `save_to_file`, проверка отказа через
 `mcp_status`, повторное чтение через `run_tool_schedule`. Проверка —
-`scripts/check_day20.py` (49 проверок).
+`scripts/check_day20.py` (68 проверок).
 
 ### День 19: композиция search → summarize → save_to_file
 
@@ -257,9 +257,11 @@ JSON `{servers:[{name,connected,session,tools,names,error}]}`, где
 промпта, а не отдельным оркестратором.
 
 Флаги `empty` и `fail` — тестовые, для воспроизводимого показа сбоев.
-Демо дня 19 — четыре forex-сценария: успешная цепочка `USD/RUB`,
-404 на `USD/ZZZ`, деление на ноль и отказ сохранения в `~/secret`.
-Проверка — `scripts/check_day19.py` (37 проверок).
+Демо дня 19 — три сценария одного сервера `text`: успешная цепочка
+`search → summarize → save_to_file`, пустой `search` с остановкой на шаге 1
+и ошибка `summarize` с остановкой на шаге 2. Проверка —
+`scripts/check_day19.py` (35 проверок); видео —
+`video/один-сервер-день-19.mp4`.
 
 ## Фоновый вызов без модели
 
@@ -326,12 +328,12 @@ bash scripts/day18-chat.sh
 bash scripts/day19-demo.sh
 ```
 
-Модель сама вызывает `run_tool_schedule` с `mcp_forex_collect_forex`, затем
-`mcp_text_save_to_file` или `calc` в зависимости от сценария. Демо показывает
-успешную цепочку `USD/RUB` → среднее → `usd_rub_avg.md`, ошибку 404 на
-`USD/ZZZ`, деление на ноль и отказ `save_to_file` для `~/secret/report.md`.
-`check_day19.py` проверяет вызовы, передачу данных, отсутствие
-`run_forex_schedule`, содержимое файла и все остановки (37 проверок).
+Модель сама вызывает `mcp_text_search`, `mcp_text_summarize` и
+`mcp_text_save_to_file`. Демо показывает успешную цепочку с передачей
+`items` в резюме и `summary` в файл, пустой `search` (остановка на шаге 1)
+и ошибку `summarize` (остановка на шаге 2). `check_day19.py` проверяет
+порядок вызовов, передачу данных, содержимое `mcp-summary.md` и обе
+остановки (35 проверок).
 
 ## Если MCP-сервер завершился
 

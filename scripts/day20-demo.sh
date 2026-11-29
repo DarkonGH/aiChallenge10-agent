@@ -11,6 +11,7 @@ WORK="$ROOT/work"
 REPORTS="$WORK/reports"
 NOTES_ROOT="$WORK/notes"
 DOCS_ROOT="$WORK/docs"
+FOREX_STORE="$ROOT/forex.jsonl"
 LOG=${LOG:-/tmp/day20-demo.log}
 MODEL=${MODEL:-opencode-go/deepseek-v4.1-flash}
 
@@ -26,7 +27,9 @@ cp -R testdata/day20-notes/. "$NOTES_ROOT/"
 cp -R testdata/day20-docs/. "$DOCS_ROOT/"
 
 GOTOOLCHAIN=local go build -o goagent .
-GOTOOLCHAIN=local go build -o bin/mcp-text ./cmd/mcp-text
+GOTOOLCHAIN=local go build -o bin/mcp-forex ./cmd/mcp-forex
+go build -o bin/mcp-forex-summary ./cmd/mcp-forex-summary
+go build -o bin/mcp-text ./cmd/mcp-text
 
 ./goagent \
   -workdir "$WORK" \

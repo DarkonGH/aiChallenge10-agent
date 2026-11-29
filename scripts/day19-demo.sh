@@ -1,29 +1,27 @@
 #!/usr/bin/env bash
-# День 19: четыре сценария вокруг forex + save_to_file.
-# 1) успешная цепочка, 2) ошибка первого шага, 3) деление на ноль,
-# 4) ошибка сохранения в ~/secret. Запись stdout идёт в /tmp/day19-demo.log.
+# День 19: один MCP-сервер text и цепочка из трёх инструментов.
+# Модель сама вызывает search → summarize → save_to_file, а затем проверяет
+# остановку на пустом поиске и на ошибке summarize.
 set -euo pipefail
-cd "$(dirname "$0")/.."
 
-ROOT=${ROOT:-/tmp/day19-demo}
+ROOT=/tmp/day19-demo
 DATA="$ROOT/data"
 WORK="$ROOT/work"
 REPORTS="$WORK/reports"
-LOG=${LOG:-/tmp/day19-demo.log}
-MODEL=${MODEL:-opencode-go/deepseek-v4.1-flash}
+LOG=/tmp/day19-demo.log
+MODEL="${MODEL:-opencode-go/deepseek-v4.1-flash}"
 
 set -a
 [ -f "$HOME/.env" ] && . "$HOME/.env"
 set +a
 
 rm -rf "$ROOT"
-mkdir -p "$DATA" "$REPORTS" bin
+mkdir -p "$DATA" "$WORK/notes" "$REPORTS" bin
+cp testdata/day19-notes/*.md "$WORK/notes/"
 
 GOTOOLCHAIN=local go build -o goagent .
-GOTOOLCHAIN=local go build -o bin/mcp-forex ./cmd/mcp-forex
 GOTOOLCHAIN=local go build -o bin/mcp-text ./cmd/mcp-text
 
-FOREX_STORE="$ROOT/forex.jsonl" \
 TEXT_SEARCH_ROOT="$WORK" \
 TEXT_OUT_DIR="$REPORTS" \
 ./goagent \
@@ -41,7 +39,6 @@ TEXT_OUT_DIR="$REPORTS" \
   -max-prompt-tokens 16000 \
   -max-steps 20 \
   -script testdata/day19-chat.txt \
-  -script-delay 2s \
-  2>&1 | tee "$LOG"
+  -script-delay 2s 2>&1 | tee "$LOG"
 
 python3 scripts/check_day19.py "$REPORTS" "$LOG" "$DATA" "$WORK"

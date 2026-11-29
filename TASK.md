@@ -105,12 +105,13 @@
 bash scripts/day20-demo.sh
 ```
 
-Скрипт собирает `goagent` и `bin/mcp-text`, создаёт
+Скрипт собирает `goagent`, `bin/mcp-forex`, `bin/mcp-forex-summary` и
+`bin/mcp-text`, создаёт
 `/tmp/day20-demo/work` с `notes/`, `docs/`, `reports/`, запускает агента с
 `testdata/day20-mcp.json` и пишет лог в `/tmp/day20-demo.log`, затем
 запускает checker.
 
-Три сценария:
+Четыре сценария:
 
 1. **Длинный флоу.** «Найди и прочитай `rates.md` и `spread.md`, посчитай
    разницу, сделай резюме и сохрани `day20-report.md`». Модель сама
@@ -124,6 +125,12 @@ bash scripts/day20-demo.sh
    читай `rates.md`». Модель выбирает `run_tool_schedule` и
    `mcp_notes_read_file`; три успешных запуска, результат содержит `82.40`.
 
+4. **Валютная серия.** «В каталоге заметок лежит задание на валютную
+   серию...». Модель читает `forex-task.md`, запускает
+   `run_tool_schedule` с `mcp_forex_collect_forex` (3 секунды, 12 секунд,
+   `summary_tool=mcp_forex_summary_summary_forex`, сводка каждые
+   6 секунд), получает 4 замера и две сводки, сохраняет `forex-report.md`.
+
 ## Проверки
 
 ```bash
@@ -135,10 +142,10 @@ GOTOOLCHAIN=local go build -o bin/mcp-text ./cmd/mcp-text
 bash scripts/day20-demo.sh
 ```
 
-Checker: **49 проверок `ok`**. Он проверяет:
+Checker: **68 проверок `ok`**. Он проверяет:
 
-- в сессии три сценария, нет `run_pipeline` и старых `mcp_pipeline_`;
-- единый список: `notes`, `docs`, `text` в `/mcp`, `broken` недоступен;
+- в сессии четыре сценария, нет `run_pipeline` и старых `mcp_pipeline_`;
+- единый список: `notes`, `docs`, `text`, `forex`, `forex_summary` в `/mcp`, `broken` недоступен;
 - длинный флоу: чтение из двух серверов, `calc 82.40-1.80`, сохранение
   `day20-report.md`, значения и оба источника;
 - одинаковые имена: `mcp_notes_read_file` и `mcp_docs_read_file` вызываются
@@ -146,15 +153,19 @@ Checker: **49 проверок `ok`**. Он проверяет:
 - отказ: `mcp_status`, `broken connected=false`, остальные `connected=true`,
   причина в логе и в ответе, `availability.md` создан работающим сервером;
 - планировщик: `run_tool_schedule` с `mcp_notes_read_file`, интервал 2,
-  длительность 6, три запуска и данные файла.
+  длительность 6, три запуска и данные файла;
+- валютная серия: чтение `forex-task.md`, `mcp_forex_collect_forex`
+  с интервалом 3 и длительностью 12, `summary_forex` каждые 6 секунд,
+  4 результата, две сводки и `forex-report.md`.
 
 ## Видео
 
 `video/оркестрация-mcp-день-20.mp4`
 
-- 84,4 секунды, 1352x970, 8 fps, h264, без аудио;
+- 100,4 секунды, 1352x970, 8 fps, h264, без аудио;
 - единый список инструментов, длинный флоу, одинаковые имена, недоступный
-  сервер, универсальный планировщик и честная остановка.
+  сервер, универсальный планировщик, валютная серия с MCP-сводкой и честная
+  остановка.
 
 Каст собран из настоящего stdout-лога:
 

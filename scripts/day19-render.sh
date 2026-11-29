@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Собирает видео дня 20 из лога прогона.
+# Собирает видео дня 19 из лога прогона.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 LOG=${LOG:-/tmp/day19-demo.log}
 CAST=${CAST:-/tmp/day19-demo.cast}
-OUT=${OUT:-video/четыре-сценария-день-19.mp4}
+OUT=${OUT:-video/один-сервер-день-19.mp4}
 
 python3 scripts/log_to_cast.py "$LOG" "$CAST"
 python3 scripts/render_cast.py \
   --cast "$CAST" \
   --out "$OUT" \
-  --title "День 19 · Четыре сценария" \
-  --subtitle "forex → расчёт → файл" \
+  --title "День 19 · Один сервер — три инструмента" \
+  --subtitle "search → summarize → save_to_file" \
   --cards testdata/day19-cards.json
 
 ffprobe -v error -select_streams v:0 \

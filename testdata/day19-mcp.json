@@ -3,38 +3,8 @@
   "approval": "allow",
   "servers": [
     {
-      "name": "forex",
-      "command": "./bin/mcp-forex",
-      "args": [],
-      "required": true,
-      "env": {
-        "FOREX_STORE": "${FOREX_STORE}"
-      },
-      "allow": [
-        "fetch_fx",
-        "save_tick",
-        "read_period",
-        "list_periods",
-        "collect_forex"
-      ],
-      "approval": {
-        "fetch_fx": "allow",
-        "save_tick": "allow",
-        "read_period": "allow",
-        "list_periods": "allow",
-        "collect_forex": "allow"
-      },
-      "schedule": [
-        "collect_forex"
-      ],
-      "descriptions": {
-        "collect_forex": "Один замер: получить spot-курс и сразу сохранить его в журнал. Аргумент pair (по умолчанию USD/RUB) или base/quote. Возвращает tick и total."
-      }
-    },
-    {
       "name": "text",
       "command": "./bin/mcp-text",
-      "args": [],
       "required": true,
       "env": {
         "TEXT_SEARCH_ROOT": "${TEXT_SEARCH_ROOT}",
@@ -49,6 +19,11 @@
         "search": "allow",
         "summarize": "allow",
         "save_to_file": "allow"
+      },
+      "descriptions": {
+        "search": "Ищет документы по рабочему каталогу и возвращает items для summarize.",
+        "summarize": "Строит краткое резюме по items, полученным из search.",
+        "save_to_file": "Сохраняет готовый текст в reports рабочего каталога."
       }
     }
   ]

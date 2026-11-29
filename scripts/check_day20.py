@@ -5,6 +5,7 @@ import glob
 import json
 import os
 import sys
+from pathlib import Path
 
 checks = 0
 failures = 0
@@ -81,7 +82,7 @@ def main():
     log = open(log_path, encoding="utf-8").read()
     turns = load_turns(data_dir)
 
-    check(len(turns) == 3, f"в сессии три сценария (найдено {len(turns)})")
+    check(len(turns) == 4, f"в сессии четыре сценария (найдено {len(turns)})")
     check("run_pipeline" not in log, "локальный run_pipeline не вызывался")
     check("mcp_pipeline_" not in log, "старое имя mcp_pipeline_ не используется")
 
@@ -95,7 +96,7 @@ def main():
     check(log.count("mcp_text_save_to_file") >= 1, "в /tools есть mcp_text_save_to_file")
     check(log.count("mcp_status") >= 1, "в /tools есть mcp_status")
 
-    if len(turns) != 3:
+    if len(turns) != 4:
         print(f"ИТОГ: FAIL ({checks - failures}/{checks})")
         return 1
 
@@ -202,7 +203,53 @@ def main():
         for p in glob.glob(f"{reports}/**/*", recursive=True)
         if os.path.isfile(p)
     )
-    allowed_reports = {"day20-report.md"}
+    # Сценарий 4: заметка с параметрами → forex → сводка → text.
+    fourth = turns[3]
+    fourth_notes = [
+        c for c in calls_named(fourth, "mcp_notes_read_file")
+        if str((c["args"] or {}).get("path", "")).endswith("forex-task.md")
+    ]
+    check(bool(fourth_notes), "сценарий 4: задание прочитано из notes")
+    check("MCP forex:" in log, "сценарий 4: сервер forex запущен")
+    check("MCP forex_summary:" in log, "сценарий 4: сервер forex_summary запущен")
+
+    fourth_schedules = calls_named(fourth, "run_tool_schedule")
+    check(len(fourth_schedules) == 1, f"сценарий 4: один run_tool_schedule (найдено {len(fourth_schedules)})")
+    if fourth_schedules:
+        fargs = fourth_schedules[0]["args"] or {}
+        check(fargs.get("tool") == "mcp_forex_collect_forex",
+              "сценарий 4: серия через mcp_forex_collect_forex")
+        check(fargs.get("interval_seconds") == 3, "сценарий 4: интервал 3 секунды")
+        check(fargs.get("duration_seconds") == 12, "сценарий 4: длительность 12 секунд")
+        check(fargs.get("summary_tool") == "mcp_forex_summary_summary_forex",
+              "сценарий 4: сводка через forex_summary")
+        check(fargs.get("summary_every_seconds") == 6,
+              "сценарий 4: сводка каждые 6 секунд")
+
+    fourth_text = result_for(fourth, "run_tool_schedule")
+    check('"runs":4' in fourth_text or '"runs": 4' in fourth_text,
+          "сценарий 4: четыре успешных замера")
+    check("[сводка 1]" in log and "[итоговая сводка]" in log,
+          "сценарий 4: промежуточная и итоговая сводки")
+
+    fourth_saves = calls_named(fourth, "mcp_text_save_to_file")
+    check(len(fourth_saves) == 1, f"сценарий 4: один save_to_file (найдено {len(fourth_saves)})")
+    if fourth_saves:
+        sargs = fourth_saves[0]["args"] or {}
+        check(sargs.get("path") == "forex-report.md", "сценарий 4: путь forex-report.md")
+        check("USD/RUB" in str(sargs.get("content") or ""), "сценарий 4: в отчёт передан USD/RUB")
+
+    forex_report = Path(work_dir) / "reports" / "forex-report.md"
+    check(forex_report.exists(), "сценарий 4: forex-report.md создан")
+    if forex_report.exists():
+        body = forex_report.read_text(encoding="utf-8")
+        check("USD/RUB" in body, "сценарий 4: в файле указана пара USD/RUB")
+        check(any(ch.isdigit() for ch in body), "сценарий 4: в файле есть числовые данные")
+
+    check("[сводка" in log, "сценарий 4: сводка вызвана планировщиком")
+    check("mcp_forex_collect_forex" in log, "сценарий 4: collect_forex виден в логе")
+
+    allowed_reports = {"day20-report.md", "forex-report.md"}
     if os.path.isfile(os.path.join(reports, "availability.md")):
         allowed_reports.add("availability.md")
     check(set(files) <= allowed_reports,

@@ -184,9 +184,9 @@ true` закрывает уже поднятые соединения.
 
 `schedule` в `mcp.json` делает инструмент доступным
 `run_tool_schedule`/`run_tool_once`; новый сервер не требует правок
-Go-кода. Демо — `testdata/day20-mcp.json` (`notes`, `docs`, `text`,
-недоступный `broken`), сценарии — `scripts/day20-demo.sh`, проверка —
-`scripts/check_day20.py` (49 проверок), видео —
+Go-кода. Демо — `testdata/day20-mcp.json` (`notes`, `docs`, `text`, `forex`,
+`forex_summary`, недоступный `broken`), сценарии — `scripts/day20-demo.sh`, проверка —
+`scripts/check_day20.py` (68 проверок), видео —
 `video/оркестрация-mcp-день-20.mp4`.
 
 ## Композиция MCP (день 19)
@@ -213,9 +213,10 @@ mcp_text_save_to_file({"path": "mcp-summary.md", "content": "..."})
 каталогу, запись — только в `reports/`. Секреты (`.env*`, `*.pem`, `*.key`,
 `id_rsa*`, `credentials*`), скрытые файлы и бинарники пропускаются.
 `TEXT_SEARCH_ROOT` и `TEXT_OUT_DIR` выставляются из workdir; старые
-`PIPELINE_*` остаются алиасами. Демо — `scripts/day19-demo.sh`:
-четыре сценария forex + text; проверка — `scripts/check_day19.py`
-(37 проверок).
+`PIPELINE_*` остаются алиасами. Демо — `scripts/day19-demo.sh`: три сценария одного сервера
+(`search → summarize → save_to_file`, пустой `search`, ошибка
+`summarize`); проверка — `scripts/check_day19.py` (35 проверок); видео —
+`video/один-сервер-день-19.mp4`.
 
 ## Цикл агента
 

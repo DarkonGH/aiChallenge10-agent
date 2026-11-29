@@ -333,9 +333,9 @@ min/max/avg/delta по **всем** замерам периода, а не по 
 `schedule` в `mcp.json` помечает инструменты `Repeatable`; enum
 `run_tool_schedule`/`run_tool_once` строится из реестра, а `CallTool`
 маршрутизирует local/MCP по `ToolMeta`. Новый сервер не требует правок
-Go-кода. Демо — `testdata/day20-mcp.json` (`notes`, `docs`, `text`,
-`broken`), `scripts/day20-demo.sh`, checker `scripts/check_day20.py`
-(49 проверок), видео `video/оркестрация-mcp-день-20.mp4`.
+Go-кода. Демо — `testdata/day20-mcp.json` (`notes`, `docs`, `text`, `forex`,
+`forex_summary`, `broken`), `scripts/day20-demo.sh`, checker `scripts/check_day20.py`
+(68 проверок), видео `video/оркестрация-mcp-день-20.mp4`.
 
 ## Композиция MCP (день 19)
 
@@ -371,9 +371,11 @@ mcp_text_save_to_file({"path": "mcp-summary.md", "content": "..."})
 аргументах.
 
 Флаги `empty`/`fail` остаются тестовыми для MCP-сервера. Демо дня 19 —
-четыре forex-сценария: успешная цепочка `USD/RUB`, 404 на `USD/ZZZ`,
-деление на ноль и отказ сохранения в `~/secret`. Проверка —
-`scripts/check_day19.py` (**37 проверок**). В демо стоит
+три сценария одного сервера: успешная цепочка `search → summarize →
+save_to_file`, пустой `search` (остановка на шаге 1) и ошибка
+`summarize` (остановка на шаге 2). Проверка —
+`scripts/check_day19.py` (**35 проверок**); видео —
+`video/один-сервер-день-19.mp4`. В демо стоит
 `-max-tool-chars 6000`: при стандартных 4000 символах модель видит только
 часть `items` и делает лишние `search`, чтобы восстановить данные.
 

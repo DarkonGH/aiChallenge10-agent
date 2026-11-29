@@ -25,14 +25,34 @@
       "rules": {
         "read_file": {
           "path_under": "${NOTES_ROOT}",
-          "deny_names": [".env", ".env.*", "*.pem", "*.key", "*.p12", "id_rsa*", "id_ed25519*", "credentials*", "secrets*"]
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
         },
         "list_directory": {
           "path_under": "${NOTES_ROOT}"
         },
         "write_file": {
           "path_under": "${NOTES_ROOT}",
-          "deny_names": [".env", ".env.*", "*.pem", "*.key", "*.p12", "id_rsa*", "id_ed25519*", "credentials*", "secrets*"]
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
         }
       }
     },
@@ -59,14 +79,34 @@
       "rules": {
         "read_file": {
           "path_under": "${DOCS_ROOT}",
-          "deny_names": [".env", ".env.*", "*.pem", "*.key", "*.p12", "id_rsa*", "id_ed25519*", "credentials*", "secrets*"]
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
         },
         "list_directory": {
           "path_under": "${DOCS_ROOT}"
         },
         "write_file": {
           "path_under": "${DOCS_ROOT}",
-          "deny_names": [".env", ".env.*", "*.pem", "*.key", "*.p12", "id_rsa*", "id_ed25519*", "credentials*", "secrets*"]
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
         }
       }
     },
@@ -87,6 +127,44 @@
         "search": "Найти текст в рабочем каталоге модели по запросу; count=0 означает, что данных нет.",
         "summarize": "Сделать резюме по items от search; пустой items — ошибка шага 2.",
         "save_to_file": "Сохранить готовый текст в файл внутри каталога вывода."
+      }
+    },
+    {
+      "name": "forex",
+      "command": "./bin/mcp-forex",
+      "args": [],
+      "required": false,
+      "env": {
+        "FOREX_STORE": "${FOREX_STORE}"
+      },
+      "schedule": [
+        "collect_forex"
+      ],
+      "allow": [
+        "collect_forex",
+        "read_period",
+        "list_periods"
+      ],
+      "descriptions": {
+        "collect_forex": "Получает текущий курс и сразу сохраняет замер в журнал. Один вызов = один замер для серии."
+      }
+    },
+    {
+      "name": "forex_summary",
+      "command": "./bin/mcp-forex-summary",
+      "args": [],
+      "required": false,
+      "env": {
+        "FOREX_STORE": "${FOREX_STORE}"
+      },
+      "schedule": [
+        "summary_forex"
+      ],
+      "allow": [
+        "summary_forex"
+      ],
+      "descriptions": {
+        "summary_forex": "Строит сводку по всем замерам периода: count, min, max, avg, delta и готовый текст."
       }
     },
     {
