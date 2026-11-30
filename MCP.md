@@ -107,12 +107,14 @@ agent (Go) ──stdio JSON-RPC──> MCP server (Python/Node/Go)
 ./goagent -workdir /tmp/day16-fs/work ...
 ```
 
-В `mcp.json` проекта кроме `fs` и `web` есть `notes` и `docs` (два
-экземпляра `filesystem-mcp` на подкаталоги рабочего каталога), свои серверы
-`rates` (`./bin/mcp-cbr`, курс ЦБ РФ), `forex` (`./bin/mcp-forex`, Coinbase
-spot и JSONL-журнал) и `text` (`./bin/mcp-text`). Для демо дня 18
-используется отдельный минимальный `testdata/day18-mcp.json` только с
-`forex`, чтобы не поднимать лишние процессы.
+В `mcp.json` проекта кроме `fs` и `web` есть свои серверы `rates`
+(`./bin/mcp-cbr`, курс ЦБ РФ), `forex` (`./bin/mcp-forex`, Coinbase spot
+и JSONL-журнал), `forex_summary` (`./bin/mcp-forex-summary`, сводка по
+журналу) и `text` (`./bin/mcp-text`). `notes` и `docs` — два экземпляра
+`filesystem-mcp` — остаются только в `testdata/day20-mcp.json` для демо
+маршрутизации и коллизий имён. Для демо дня 18 используется отдельный
+минимальный `testdata/day18-mcp.json` только с `forex`, чтобы не поднимать
+лишние процессы.
 
 ## Апрув
 
