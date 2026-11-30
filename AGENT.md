@@ -383,7 +383,8 @@ save_to_file`, пустой `search` (остановка на шаге 1) и о�
 
 У модели один sandbox, по умолчанию `~/goagent-work`. Его выбирает
 `-workdir`, затем `AGENT_WORK_DIR`, иначе домашний каталог. При старте
-создаются `notes/`, `docs/` и `reports/`; `MCP_FS_ROOT`, `TEXT_SEARCH_ROOT` и
+создаётся только `reports/`; `notes/` и `docs/` создаёт демо или пользователь;
+`MCP_FS_ROOT`, `TEXT_SEARCH_ROOT` и
 `TEXT_OUT_DIR` выставляются из него до запуска MCP-серверов (старые
 `PIPELINE_*` остаются алиасами).
 

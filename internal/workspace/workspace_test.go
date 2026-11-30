@@ -34,20 +34,26 @@ func TestResolveRootDefaultAndOverride(t *testing.T) {
 	}
 }
 
-func TestEnsureLayoutCreatesNotesAndReports(t *testing.T) {
+func TestEnsureLayoutCreatesReports(t *testing.T) {
 	root := t.TempDir()
 	if err := EnsureLayout(root); err != nil {
 		t.Fatalf("EnsureLayout: %v", err)
 	}
-	for _, sub := range []string{"notes", "reports"} {
-		if st, err := os.Stat(filepath.Join(root, sub)); err != nil || !st.IsDir() {
-			t.Fatalf("нет каталога %s: %v", sub, err)
+	if st, err := os.Stat(filepath.Join(root, "reports")); err != nil || !st.IsDir() {
+		t.Fatalf("нет каталога reports: %v", err)
+	}
+	for _, sub := range []string{"notes", "docs"} {
+		if _, err := os.Stat(filepath.Join(root, sub)); err == nil {
+			t.Fatalf("каталог %s не должен создаваться", sub)
 		}
 	}
 }
 
 func TestResolveRejectsEscapes(t *testing.T) {
 	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "notes"), 0o755); err != nil {
+		t.Fatalf("notes: %v", err)
+	}
 	if _, err := Resolve(root, "notes/a.md"); err != nil {
 		t.Fatalf("обычный путь: %v", err)
 	}

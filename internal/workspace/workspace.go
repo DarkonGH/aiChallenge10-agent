@@ -59,9 +59,9 @@ func ExpandHome(value string) (string, error) {
 	return value, nil
 }
 
-// EnsureLayout creates the root, notes/ and reports/.
+// EnsureLayout creates the root and reports/.
 func EnsureLayout(root string) error {
-	for _, dir := range []string{root, filepath.Join(root, "notes"), filepath.Join(root, "docs"), filepath.Join(root, "reports")} {
+	for _, dir := range []string{root, filepath.Join(root, "reports")} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return fmt.Errorf("workdir %s: %w", dir, err)
 		}

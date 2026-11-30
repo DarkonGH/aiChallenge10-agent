@@ -40,7 +40,8 @@ export OPENAI_API_KEY="..."
 
 `-workdir` задаёт единственный каталог, который модель может читать и
 куда может писать. По умолчанию это `~/goagent-work` (или `AGENT_WORK_DIR`);
-внутри создаются `notes/`, `docs/` и `reports/`. Абсолютные пути, `..` и symlink за
+внутри создаётся только `reports/`; `notes/` и `docs/` создаёт демо или
+пользователь, если они нужны. Абсолютные пути, `..` и symlink за
 пределы каталога отклоняются; секреты и скрытые файлы не попадают в поиск.
 Каталог сессий (`-data`) с рабочим каталогом не пересекается.
 Если `LLM_SUMMARY_BASE_URL` не задан и локальный Ollama отвечает на
@@ -112,8 +113,10 @@ export OPENAI_API_KEY="..."
 `cmd/mcp-forex` (Coinbase spot + JSONL), `cmd/mcp-forex-summary` (сводка по
 журналу), `cmd/mcp-text` (`search` → `summarize` → `save_to_file`) и
 `cmd/mcp-fetch` (локальный HTTP). Они запускаются как обычные дочерние
-процессы по `mcp.json`; `fs`, `notes`, `docs`, `rates`, `forex`,
-`forex_summary` и `text` уже прописаны в конфиге проекта.
+процессы по `mcp.json`; `fs`, `web`, `rates`, `forex`,
+`forex_summary` и `text` уже прописаны в конфиге проекта. Серверы
+`notes` и `docs` остаются только в `testdata/day20-mcp.json` для демо
+маршрутизации и коллизий.
 
 ## Планировщик и накопление (день 18)
 
@@ -209,7 +212,7 @@ mcp_text_save_to_file({"path": "mcp-summary.md", "content": "..."})
 `fail` нужны для воспроизводимой проверки сбоев.
 
 Рабочий каталог модели — `~/goagent-work` (флаг `-workdir` или
-`AGENT_WORK_DIR`). Внутри `notes/`, `docs/` и `reports/`; поиск идёт по всему
+`AGENT_WORK_DIR`). Внутри создаётся `reports/`; поиск идёт по всему
 каталогу, запись — только в `reports/`. Секреты (`.env*`, `*.pem`, `*.key`,
 `id_rsa*`, `credentials*`), скрытые файлы и бинарники пропускаются.
 `TEXT_SEARCH_ROOT` и `TEXT_OUT_DIR` выставляются из workdir; старые
