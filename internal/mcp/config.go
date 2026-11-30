@@ -28,6 +28,7 @@ type ServerConfig struct {
 	Required     bool              `json:"required,omitempty"`
 	Enabled      *bool             `json:"enabled,omitempty"`
 	Allow        []string          `json:"allow,omitempty"`
+	Schedule     []string          `json:"schedule,omitempty"`
 	Approval     map[string]string `json:"approval,omitempty"`
 	Rules        map[string]Rule   `json:"rules,omitempty"`
 	Descriptions map[string]string `json:"descriptions,omitempty"`
@@ -120,6 +121,9 @@ func Load(path string) (Config, error) {
 		for j := range sc.Args {
 			sc.Args[j] = expand(sc.Args[j])
 		}
+		for j := range sc.Schedule {
+			sc.Schedule[j] = strings.TrimSpace(sc.Schedule[j])
+		}
 		for k, v := range sc.Env {
 			sc.Env[k] = expand(v)
 		}
@@ -147,6 +151,18 @@ func Load(path string) (Config, error) {
 // Enabled сообщает, надо ли запускать сервер.
 func (sc ServerConfig) IsEnabled() bool {
 	return sc.Enabled == nil || *sc.Enabled
+}
+
+// Schedules сообщает, разрешён ли инструмент для повторяющихся вызовов
+// через run_tool_schedule/run_tool_once. Разрешение задаётся в конфиге
+// сервера, чтобы новые MCP-серверы не требовали правок кода.
+func (sc ServerConfig) Schedules(tool string) bool {
+	for _, name := range sc.Schedule {
+		if name == tool {
+			return true
+		}
+	}
+	return false
 }
 
 // ApprovalFor возвращает политику подтверждения для инструмента.

@@ -3,34 +3,12 @@
   "approval": "allow",
   "servers": [
     {
-      "name": "forex",
-      "command": "./bin/mcp-forex",
-      "args": [],
+      "name": "text",
+      "command": "./bin/mcp-text",
       "required": true,
       "env": {
-        "FOREX_STORE": "${FOREX_STORE}"
-      },
-      "allow": [
-        "fetch_fx",
-        "save_tick",
-        "read_period",
-        "list_periods"
-      ],
-      "approval": {
-        "fetch_fx": "allow",
-        "save_tick": "allow",
-        "read_period": "allow",
-        "list_periods": "allow"
-      }
-    },
-    {
-      "name": "pipeline",
-      "command": "./bin/mcp-pipeline",
-      "args": [],
-      "required": true,
-      "env": {
-        "PIPELINE_SEARCH_ROOT": "${PIPELINE_SEARCH_ROOT}",
-        "PIPELINE_OUT_DIR": "${PIPELINE_OUT_DIR}"
+        "TEXT_SEARCH_ROOT": "${TEXT_SEARCH_ROOT}",
+        "TEXT_OUT_DIR": "${TEXT_OUT_DIR}"
       },
       "allow": [
         "search",
@@ -41,6 +19,11 @@
         "search": "allow",
         "summarize": "allow",
         "save_to_file": "allow"
+      },
+      "descriptions": {
+        "search": "Ищет документы по рабочему каталогу и возвращает items для summarize.",
+        "summarize": "Строит краткое резюме по items, полученным из search.",
+        "save_to_file": "Сохраняет готовый текст в reports рабочего каталога."
       }
     }
   ]

@@ -30,10 +30,152 @@
       "rules": {
         "read_file": {
           "path_under": "${MCP_FS_ROOT}",
-          "deny_names": [".env", ".env.*", "*.pem", "*.key", "*.p12", "id_rsa*", "id_ed25519*", "credentials*", "secrets*"]
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
         },
         "list_directory": {
           "path_under": "${MCP_FS_ROOT}"
+        }
+      }
+    },
+    {
+      "name": "notes",
+      "command": "uvx",
+      "args": [
+        "--from",
+        "filesystem-mcp",
+        "filesystem-mcp",
+        "${MCP_FS_ROOT}/notes"
+      ],
+      "required": false,
+      "schedule": [
+        "read_file",
+        "list_directory"
+      ],
+      "allow": [
+        "read_file",
+        "list_directory",
+        "list_allowed_directories",
+        "write_file"
+      ],
+      "approval": {
+        "list_allowed_directories": "allow",
+        "list_directory": "ask",
+        "read_file": "ask",
+        "write_file": "ask"
+      },
+      "descriptions": {
+        "list_allowed_directories": "Показать корень заметок",
+        "list_directory": "Показать файлы в каталоге заметок",
+        "read_file": "Прочитать текстовый файл из заметок",
+        "write_file": "Записать текстовый файл в заметок"
+      },
+      "rules": {
+        "read_file": {
+          "path_under": "${MCP_FS_ROOT}/notes",
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
+        },
+        "list_directory": {
+          "path_under": "${MCP_FS_ROOT}/notes"
+        },
+        "write_file": {
+          "path_under": "${MCP_FS_ROOT}/notes",
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
+        }
+      }
+    },
+    {
+      "name": "docs",
+      "command": "uvx",
+      "args": [
+        "--from",
+        "filesystem-mcp",
+        "filesystem-mcp",
+        "${MCP_FS_ROOT}/docs"
+      ],
+      "required": false,
+      "schedule": [
+        "read_file",
+        "list_directory"
+      ],
+      "allow": [
+        "read_file",
+        "list_directory",
+        "list_allowed_directories",
+        "write_file"
+      ],
+      "approval": {
+        "list_allowed_directories": "allow",
+        "list_directory": "ask",
+        "read_file": "ask",
+        "write_file": "ask"
+      },
+      "descriptions": {
+        "list_allowed_directories": "Показать корень документации",
+        "list_directory": "Показать файлы в каталоге документации",
+        "read_file": "Прочитать текстовый файл из документации",
+        "write_file": "Записать текстовый файл в документации"
+      },
+      "rules": {
+        "read_file": {
+          "path_under": "${MCP_FS_ROOT}/docs",
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
+        },
+        "list_directory": {
+          "path_under": "${MCP_FS_ROOT}/docs"
+        },
+        "write_file": {
+          "path_under": "${MCP_FS_ROOT}/docs",
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
         }
       }
     },
@@ -88,30 +230,61 @@
         "fetch_fx",
         "save_tick",
         "read_period",
-        "list_periods"
+        "list_periods",
+        "collect_forex"
       ],
       "approval": {
         "fetch_fx": "allow",
         "save_tick": "ask",
         "read_period": "allow",
-        "list_periods": "allow"
+        "list_periods": "allow",
+        "collect_forex": "allow"
       },
       "descriptions": {
         "fetch_fx": "Текущий spot-курс валютной пары (Coinbase). Аргументы base и quote, по умолчанию USD/RUB.",
         "save_tick": "Сохранить замер курса в append-only JSONL-журнал; возвращает общее число записей.",
         "read_period": "Прочитать замеры за период [from, to]. summary=true — count, first/last, min/max/avg/delta и серии runs без сырых тиков; limit/offset — порционный вывод.",
-        "list_periods": "Показать серии замеров за период [from, to] без сырых тиков: count, first, last, runs [{from,to,count}]."
-      }
+        "list_periods": "Показать серии замеров за период [from, to] без сырых тиков: count, first, last, runs [{from,to,count}].",
+        "collect_forex": "Один замер: получить spot-курс и сразу сохранить его в журнал. Аргумент pair (по умолчанию USD/RUB) или base/quote. Возвращает tick и total."
+      },
+      "schedule": [
+        "collect_forex"
+      ]
     },
     {
-      "name": "pipeline",
-      "command": "./bin/mcp-pipeline",
+      "name": "forex_summary",
+      "command": "./bin/mcp-forex-summary",
       "args": [],
       "required": false,
       "env": {
-        "PIPELINE_SEARCH_ROOT": "${PIPELINE_SEARCH_ROOT}",
-        "PIPELINE_OUT_DIR": "${PIPELINE_OUT_DIR}"
+        "FOREX_STORE": "${FOREX_STORE}"
       },
+      "allow": [
+        "summary_forex"
+      ],
+      "schedule": [
+        "summary_forex"
+      ],
+      "approval": {
+        "summary_forex": "ask"
+      },
+      "descriptions": {
+        "summary_forex": "Сводка по сохранённым замерам за период [from, to] или с from до сейчас. Аргументы: pair, from, to (RFC3339); возвращает count, avg, min, max, delta и текст."
+      }
+    },
+    {
+      "name": "text",
+      "command": "./bin/mcp-text",
+      "args": [],
+      "required": false,
+      "env": {
+        "TEXT_SEARCH_ROOT": "${TEXT_SEARCH_ROOT}",
+        "TEXT_OUT_DIR": "${TEXT_OUT_DIR}"
+      },
+      "schedule": [
+        "search",
+        "summarize"
+      ],
       "allow": [
         "search",
         "summarize",
@@ -123,8 +296,8 @@
         "save_to_file": "ask"
       },
       "descriptions": {
-        "search": "Найти текст в рабочем каталоге модели по запросу; count=0 означает, что данных нет.",
-        "summarize": "Сделать резюме по items от search; пустой items — ошибка шага 2.",
+        "search": "Найти текст в рабочем каталоге модели по запросу.",
+        "summarize": "Сделать резюме по items от search.",
         "save_to_file": "Сохранить готовый текст в файл внутри каталога вывода."
       }
     }

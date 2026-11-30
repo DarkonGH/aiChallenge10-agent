@@ -11,10 +11,11 @@ import (
 )
 
 type fakeToolCaller struct {
-	mu    sync.Mutex
-	calls []string
-	times []time.Time
-	err   error
+	mu       sync.Mutex
+	calls    []string
+	times    []time.Time
+	err      error
+	failTool string
 }
 
 func (f *fakeToolCaller) CallTool(_ context.Context, tool string, raw json.RawMessage) (string, error) {
@@ -22,6 +23,9 @@ func (f *fakeToolCaller) CallTool(_ context.Context, tool string, raw json.RawMe
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, tool+" "+string(raw))
 	f.times = append(f.times, time.Now())
+	if f.failTool != "" && tool == f.failTool {
+		return "", errors.New("summary boom")
+	}
 	if f.err != nil {
 		return "", f.err
 	}
@@ -148,5 +152,76 @@ func TestRunToolDelaysFirstCall(t *testing.T) {
 	}
 	if elapsed := time.Since(start); elapsed < 35*time.Millisecond {
 		t.Fatalf("первый запуск не ждал задержку: %s", elapsed)
+	}
+}
+
+func TestRunToolCallsSummaryCompanion(t *testing.T) {
+	caller := &fakeToolCaller{}
+	var logs []string
+	var summaries []ToolResult
+	results, err := RunTool(context.Background(), caller, ToolConfig{
+		Tool:         "collect_forex",
+		Args:         json.RawMessage(`{"pair":"USD/RUB"}`),
+		Interval:     10 * time.Millisecond,
+		Duration:     35 * time.Millisecond,
+		ReportEvery:  10 * time.Millisecond,
+		SummaryTool:  "summary_forex",
+		SummaryEvery: 10 * time.Millisecond,
+		Log:          func(s string) { logs = append(logs, s) },
+		OnSummary:    func(r ToolResult) { summaries = append(summaries, r) },
+	})
+	if err != nil {
+		t.Fatalf("RunTool: %v", err)
+	}
+	if len(results) != 3 {
+		t.Fatalf("ожидалось 3 запуска, получено %d", len(results))
+	}
+	if len(summaries) == 0 {
+		t.Fatal("companion-сводка не вызывалась")
+	}
+	var summaryCalls int
+	for _, call := range caller.calls {
+		if strings.HasPrefix(call, "summary_forex ") {
+			summaryCalls++
+			if !strings.Contains(call, `"from"`) {
+				t.Fatalf("в аргументах сводки нет from: %q", call)
+			}
+		}
+	}
+	if summaryCalls == 0 {
+		t.Fatal("summary_forex не вызывался")
+	}
+	joined := strings.Join(logs, "\n")
+	for _, want := range []string{"[планировщик] сводка summary_forex", "[сводка 1]", "[итоговая сводка]"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("в логе нет %q:\n%s", want, joined)
+		}
+	}
+}
+
+func TestRunToolSummaryErrorDoesNotStopSeries(t *testing.T) {
+	caller := &fakeToolCaller{failTool: "summary_forex"}
+	var logs []string
+	results, err := RunTool(context.Background(), caller, ToolConfig{
+		Tool:         "collect_forex",
+		Interval:     10 * time.Millisecond,
+		Duration:     35 * time.Millisecond,
+		ReportEvery:  10 * time.Millisecond,
+		SummaryTool:  "summary_forex",
+		SummaryEvery: 10 * time.Millisecond,
+		Log:          func(s string) { logs = append(logs, s) },
+		OnSummary: func(ToolResult) {
+			t.Fatal("ошибочная сводка не должна попадать в результаты")
+		},
+	})
+	if err != nil {
+		t.Fatalf("RunTool: %v", err)
+	}
+	if len(results) != 3 {
+		t.Fatalf("ошибка сводки остановила серию: %d запусков", len(results))
+	}
+	joined := strings.Join(logs, "\n")
+	if !strings.Contains(joined, "сводка не удалась") && !strings.Contains(joined, "summary boom") {
+		t.Fatalf("ошибка сводки не залогирована:\n%s", joined)
 	}
 }

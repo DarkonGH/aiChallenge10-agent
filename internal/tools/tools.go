@@ -24,18 +24,25 @@ type Tool struct {
 	// of a provider-side "unknown tool".
 	Visible func() bool
 	// Source is "" for a local tool and "mcp" for a tool from an external
-	// MCP server. Server names the MCP server; Approval is allow/ask/deny.
+	// MCP server. Server names the MCP server; Remote is the original tool
+	// name on that server; Approval is allow/ask/deny.
 	Source   string
 	Server   string
+	Remote   string
 	Approval string
+	// Repeatable marks a tool that may be called from run_tool_schedule
+	// and run_tool_once. It is a config decision, not a code decision.
+	Repeatable bool
 }
 
 // ToolMeta is what the agent needs to know before executing a call.
 type ToolMeta struct {
-	Name     string
-	Source   string
-	Server   string
-	Approval string
+	Name       string
+	Source     string
+	Server     string
+	Remote     string
+	Approval   string
+	Repeatable bool
 }
 
 // ToolRegistry maps names to tools and builds their JSON schemas.
@@ -67,7 +74,8 @@ func NewToolRegistry(tasks []config.Task) *ToolRegistry {
 			"properties":           map[string]any{},
 			"additionalProperties": false,
 		},
-		Run: runNow,
+		Run:        runNow,
+		Repeatable: true,
 	})
 
 	r.add(&Tool{
@@ -84,7 +92,8 @@ func NewToolRegistry(tasks []config.Task) *ToolRegistry {
 			"required":             []string{"expr"},
 			"additionalProperties": false,
 		},
-		Run: runCalc,
+		Run:        runCalc,
+		Repeatable: true,
 	})
 
 	r.add(&Tool{
@@ -299,23 +308,52 @@ func orDash(s string) string {
 	return s
 }
 
-func (r *ToolRegistry) add(t *Tool) {
+func (r *ToolRegistry) add(t *Tool) error {
+	if t == nil {
+		return fmt.Errorf("нельзя зарегистрировать nil-инструмент")
+	}
+	if strings.TrimSpace(t.Name) == "" {
+		return fmt.Errorf("у инструмента нет имени")
+	}
+	if _, exists := r.tools[t.Name]; exists {
+		return fmt.Errorf("инструмент %q уже зарегистрирован", t.Name)
+	}
 	r.tools[t.Name] = t
 	r.order = append(r.order, t.Name)
+	return nil
 }
 
 // Add registers a local tool. MCP tools should use AddMCP.
-func (r *ToolRegistry) Add(t *Tool) { r.add(t) }
+func (r *ToolRegistry) Add(t *Tool) error { return r.add(t) }
 
-// AddMCP registers a tool that came from an MCP server. The "mcp_" prefix is
-// added by the caller; Source/Server let the agent route approval and trace.
-func (r *ToolRegistry) AddMCP(server string, t *Tool) {
+// AddMCP registers a tool that came from an MCP server. The exported name is
+// built by the caller; Source/Server/Remote let the agent route approval,
+// tracing and calls back to the right connection.
+func (r *ToolRegistry) AddMCP(server string, t *Tool) error {
 	t.Source = "mcp"
 	t.Server = server
 	if t.Approval == "" {
 		t.Approval = "ask"
 	}
-	r.add(t)
+	return r.add(t)
+}
+
+// RepeatableNames returns tools that may be used by run_tool_schedule and
+// run_tool_once, in registration order. The list is built from the registry,
+// so a new MCP server only needs a "schedule" entry in mcp.json.
+func (r *ToolRegistry) RepeatableNames() []string {
+	out := make([]string, 0, len(r.order))
+	for _, name := range r.order {
+		t := r.tools[name]
+		if !t.Repeatable {
+			continue
+		}
+		if t.Visible != nil && !t.Visible() {
+			continue
+		}
+		out = append(out, name)
+	}
+	return out
 }
 
 // Meta returns the tool metadata used by the approval gate.
@@ -325,10 +363,12 @@ func (r *ToolRegistry) Meta(name string) (ToolMeta, bool) {
 		return ToolMeta{}, false
 	}
 	return ToolMeta{
-		Name:     t.Name,
-		Source:   t.Source,
-		Server:   t.Server,
-		Approval: t.Approval,
+		Name:       t.Name,
+		Source:     t.Source,
+		Server:     t.Server,
+		Remote:     t.Remote,
+		Approval:   t.Approval,
+		Repeatable: t.Repeatable,
 	}, true
 }
 

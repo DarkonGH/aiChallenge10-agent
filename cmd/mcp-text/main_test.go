@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DarkonGH/aiChallenge10-agent/internal/pipeline"
+	textpkg "github.com/DarkonGH/aiChallenge10-agent/internal/text"
 )
 
 func writeNote(t *testing.T, dir, name, body string) {
@@ -150,7 +150,7 @@ func TestSearchSnippetAroundMatchAndLine(t *testing.T) {
 }
 
 func TestSummarizeCodeUsesFileLineBullets(t *testing.T) {
-	items := []pipeline.Item{{
+	items := []textpkg.Item{{
 		ID:      "main",
 		Path:    "main.go",
 		Line:    12,
@@ -175,7 +175,7 @@ func TestSearchRejectsEmptyQuery(t *testing.T) {
 }
 
 func TestSummarizeBuildsSummary(t *testing.T) {
-	items := []pipeline.Item{
+	items := []textpkg.Item{
 		{ID: "a", Text: "MCP — это протокол для инструментов. Он позволяет собирать цепочки."},
 		{ID: "b", Text: "Пайплайн останавливается на ошибке. Пустой результат тоже останавливает цепочку."},
 	}
@@ -203,13 +203,13 @@ func TestSummarizeRejectsEmptyAndFail(t *testing.T) {
 		t.Fatalf("ожидалась ошибка про пустой items, получено %v", err)
 	}
 	if _, _, err := summarize(context.Background(), nil, summarizeArgs{
-		Items: []pipeline.Item{{ID: "a", Text: "текст"}},
+		Items: []textpkg.Item{{ID: "a", Text: "текст"}},
 		Fail:  true,
 	}); err == nil || !strings.Contains(err.Error(), "тестовый сбой") {
 		t.Fatalf("ожидалась тестовая ошибка, получено %v", err)
 	}
 	if _, _, err := summarize(context.Background(), nil, summarizeArgs{
-		Items: []pipeline.Item{{ID: "a"}},
+		Items: []textpkg.Item{{ID: "a"}},
 	}); err == nil || !strings.Contains(err.Error(), "нет текста") {
 		t.Fatalf("ожидалась ошибка про отсутствие текста, получено %v", err)
 	}

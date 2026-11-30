@@ -10,7 +10,6 @@ import (
 	"github.com/DarkonGH/aiChallenge10-agent/internal/agent"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/compact"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/config"
-	"github.com/DarkonGH/aiChallenge10-agent/internal/forex"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/history"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/invariant"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/llm"
@@ -515,7 +514,7 @@ func main() {
 
 	// The model gets one sandbox directory, outside the source tree. MCP
 	// servers receive its subpaths through the environment, so filesystem and
-	// pipeline tools cannot reach the rest of the disk.
+	// text tools cannot reach the rest of the disk.
 	workRoot, err := workspace.ResolveRoot(*workdirFlag)
 	if err != nil {
 		fatalf("workdir: %v", err)
@@ -527,6 +526,8 @@ func main() {
 	os.Setenv("MCP_FS_ROOT", workRoot)
 	os.Setenv("PIPELINE_SEARCH_ROOT", workRoot)
 	os.Setenv("PIPELINE_OUT_DIR", filepath.Join(workRoot, "reports"))
+	os.Setenv("TEXT_SEARCH_ROOT", workRoot)
+	os.Setenv("TEXT_OUT_DIR", filepath.Join(workRoot, "reports"))
 	fmt.Printf("рабочий каталог: %s\n", workRoot)
 
 	// MCP is discovered and connected after the offline branches: listing
@@ -549,12 +550,18 @@ func main() {
 				fatalf("%v (отключить MCP: -no-mcp)", err)
 			}
 			defer mcpManager.Close()
+			registerShutdown(mcpManager.Close)
 			for _, line := range mcpManager.StatusLines() {
 				fmt.Println(line)
 			}
 			for _, warning := range mcpManager.Warnings() {
 				fmt.Fprintf(os.Stderr, "MCP: %s\n", warning)
 			}
+		}
+	}
+	if mcpManager != nil {
+		if report := mcpManager.StatusReport(); report != "" {
+			system = strings.TrimRight(system, "\n") + "\n\nСостояние MCP-серверов:\n" + report
 		}
 	}
 
@@ -649,89 +656,62 @@ func main() {
 		stdin:        bufio.NewReader(os.Stdin),
 		ui:           &ui{tty: isTerminal(os.Stdout)},
 	}
+	addTool := func(t *tools.Tool) {
+		if err := a.tools.Add(t); err != nil {
+			fatalf("инструмент %s: %v", t.Name, err)
+		}
+	}
 	if mcpManager != nil {
-		mcpManager.Register(a.tools)
-		// Day 18: the chat model does not have a shell, so a schedule is a
-		// local tool. It blocks the current turn, prints each run live and
-		// returns the final report over all ticks. MCP calls inside use
-		// CallTrusted: the user asked for this job explicitly, and the tool
-		// itself is the trusted orchestrator.
-		a.tools.Add(&tools.Tool{
-			Name: "run_forex_schedule",
-			Description: "Запускает проверку курса по расписанию: каждые interval_seconds " +
-				"получает курс через MCP forex и сохраняет его. Если задан summary_every_seconds, " +
-				"дополнительно строит отчёт по ВСЕМ замерам с начала и добавляет текстовую сводку; " +
-				"без этого параметра (или 0) текстовых сводок нет — только финальный числовой отчёт. " +
-				"Работает duration_seconds и блокирует диалог до завершения. " +
-				"delay_seconds откладывает первый запуск, если просят подождать. " +
-				"Используй этот инструмент, когда пользователь просит запустить проверку " +
-				"курсов по расписанию; не вызывай fetch_fx/save_tick вручную для такого сценария. " +
-				"Не заполняй summary_every_seconds, если пользователь не просил сводку.",
+		if err := mcpManager.Register(a.tools); err != nil {
+			fatalf("%v", err)
+		}
+		addTool(&tools.Tool{
+			Name: "mcp_status",
+			Description: "Показывает состояние всех MCP-серверов: имя, подключён ли, " +
+				"сколько инструментов и причина ошибки. Используй, когда нужно проверить " +
+				"доступность сервера или понять, почему инструмент не сработал. Аргументов не требует.",
 			Parameters: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"pair": map[string]any{
-						"type":        "string",
-						"description": "Валютная пара, по умолчанию USD/RUB",
-					},
-					"interval_seconds": map[string]any{
-						"type":        "integer",
-						"description": "Интервал между проверками в секундах, по умолчанию 5",
-						"minimum":     1,
-					},
-					"delay_seconds": map[string]any{
-						"type":        "integer",
-						"description": "Подождать перед первым запуском, секунд; 0 — сразу",
-						"minimum":     0,
-					},
-					"duration_seconds": map[string]any{
-						"type":        "integer",
-						"description": "Сколько секунд работать, по умолчанию 120; верхнего предела нет, остановить можно Ctrl-C",
-						"minimum":     10,
-					},
-					"summary_every_seconds": map[string]any{
-						"type":        "integer",
-						"description": "0 или не указано — без текстовых сводок; N — отчёт и сводка каждые N секунд",
-						"minimum":     0,
-					},
-				},
+				"type":                 "object",
+				"properties":           map[string]any{},
 				"additionalProperties": false,
 			},
-			Run: a.runForexSchedule,
+			Approval: "allow",
+			Run: func(json.RawMessage) (string, error) {
+				return mcpManager.StatusJSON(), nil
+			},
 		})
 	}
-	// Day 19: the three pipeline tools are exposed as ordinary MCP tools.
-	// There is deliberately no local run_pipeline macro: the model must build
-	// the chain itself, passing search.items into summarize and
-	// summarize.summary into save_to_file.
-	// Универсальный планировщик намеренно ограничен безопасными инструментами:
-	// арифметикой и двумя read-only источниками курсов. Он не даёт модели
-	// запускать в фоне произвольный MCP-инструмент.
-	a.tools.Add(&tools.Tool{
+	// Универсальный планировщик: список разрешённых инструментов строится
+	// из реестра. Инструмент попадает в него через "schedule" в mcp.json,
+	// поэтому новый MCP-сервер не требует правок Go-кода.
+	repeatable := a.tools.RepeatableNames()
+	repeatableText := strings.Join(repeatable, ", ")
+	addTool(&tools.Tool{
 		Name: "run_tool_schedule",
 		Description: "Повторяет один разрешённый инструмент по расписанию и возвращает " +
 			"все успешные результаты. Используй только для повторяющихся действий; " +
 			"для одного вызова через N секунд или разовой сборки отчёта используй " +
-			"run_tool_once. Разрешены: calc, mcp_rates_currency_rate " +
-			"(курс ЦБ РФ), mcp_forex_fetch_fx (рыночный курс), mcp_forex_read_period " +
-			"(summary:true даёт агрегат по журналу) и mcp_forex_list_periods (серии журнала). " +
-			"delay_seconds откладывает первый запуск. Для сохранения каждого замера forex " +
-			"и текстовой сводки используй run_forex_schedule. Блокирует диалог до завершения.",
+			"run_tool_once. Разрешены: " + repeatableText + ". " +
+			"delay_seconds откладывает первый запуск. Если нужна периодическая сводка " +
+			"по накопленным данным, задай summary_tool и summary_every_seconds: " +
+			"планировщик сам вызовет этот инструмент и подставит from — начало серии. " +
+			"Блокирует диалог до завершения. Все числовые параметры — целые секунды; " +
+			"если пользователь дал дробное значение, не округляй, а сначала согласуй замену.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"tool": map[string]any{
 					"type":        "string",
 					"description": "Какой инструмент вызывать по расписанию",
-					"enum":        []string{"calc", "mcp_rates_currency_rate", "mcp_forex_fetch_fx", "mcp_forex_read_period", "mcp_forex_list_periods"},
+					"enum":        repeatable,
 				},
 				"args": map[string]any{
 					"type":        "object",
-					"description": "Аргументы инструмента: для calc — {\"expr\":\"...\"}, для rates — {\"currency\":\"USD\",\"date\":\"20.11.2026\"}, для forex — {\"base\":\"USD\",\"quote\":\"RUB\"}, для read_period — {\"from\":\"...\",\"to\":\"...\",\"quote\":\"RUB\",\"summary\":true}",
+					"description": "Аргументы выбранного инструмента; схема — в его описании",
 				},
 				"interval_seconds": map[string]any{
 					"type":        "integer",
-					"description": "Интервал между повторными вызовами, секунд; только для повторяющегося сценария",
+					"description": "Интервал между повторными вызовами, только целые секунды; дробное значение не округляй, а согласуй с пользователем",
 					"minimum":     1,
 				},
 				"delay_seconds": map[string]any{
@@ -742,12 +722,26 @@ func main() {
 				"duration_seconds": map[string]any{
 					"type":        "integer",
 					"description": "Сколько секунд повторять вызовы; только для повторяющегося сценария, верхнего предела нет",
-					"minimum":     10,
+					"minimum":     1,
 				},
 				"report_every_seconds": map[string]any{
 					"type":        "integer",
 					"description": "Как часто печатать промежуточный отчёт, секунд; только для повторяющегося сценария",
-					"minimum":     10,
+					"minimum":     1,
+				},
+				"summary_tool": map[string]any{
+					"type":        "string",
+					"description": "Инструмент, который периодически строит сводку по накопленным данным; не заполняй, если сводка не нужна",
+					"enum":        repeatable,
+				},
+				"summary_args": map[string]any{
+					"type":        "object",
+					"description": "Аргументы summary_tool; from подставляется автоматически началом серии",
+				},
+				"summary_every_seconds": map[string]any{
+					"type":        "integer",
+					"description": "Как часто вызывать summary_tool, секунд; по умолчанию 60, если summary_tool задан",
+					"minimum":     1,
 				},
 			},
 			"required":             []string{"tool"},
@@ -758,24 +752,23 @@ func main() {
 	// One-shot path for «сделай это через 30 секунд» and «собери отчёт один
 	// раз». Without it the model used run_tool_schedule with a fake calc timer
 	// or filled interval/duration/report that the user never asked for.
-	a.tools.Add(&tools.Tool{
+	addTool(&tools.Tool{
 		Name: "run_tool_once",
 		Description: "Выполняет один разрешённый инструмент один раз, при необходимости " +
 			"после delay_seconds. Используй для просьб «через N секунд», «один раз», " +
 			"«собери отчёт сейчас/через N секунд». Для повторяющихся вызовов используй " +
-			"run_tool_schedule. Разрешены: calc, mcp_rates_currency_rate, mcp_forex_fetch_fx, " +
-			"mcp_forex_read_period (summary:true) и mcp_forex_list_periods.",
+			"run_tool_schedule. Разрешены: " + repeatableText + ".",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"tool": map[string]any{
 					"type":        "string",
 					"description": "Какой инструмент вызвать один раз",
-					"enum":        []string{"calc", "mcp_rates_currency_rate", "mcp_forex_fetch_fx", "mcp_forex_read_period", "mcp_forex_list_periods"},
+					"enum":        repeatable,
 				},
 				"args": map[string]any{
 					"type":        "object",
-					"description": "Аргументы инструмента: для read_period — {\"from\":\"...\",\"to\":\"...\",\"quote\":\"RUB\",\"summary\":true}",
+					"description": "Аргументы выбранного инструмента; схема — в его описании",
 				},
 				"delay_seconds": map[string]any{
 					"type":        "integer",
@@ -1825,19 +1818,17 @@ func isTerminal(f *os.File) bool {
 	return fi.Mode()&os.ModeCharDevice != 0
 }
 
-// scheduledTool maps a model-facing name to the local registry or MCP server.
-// Empty server means a local tool.
-type scheduledTool struct {
-	Server string
-	Remote string
-}
-
-var scheduledTools = map[string]scheduledTool{
-	"calc":                    {},
-	"mcp_rates_currency_rate": {Server: "rates", Remote: "currency_rate"},
-	"mcp_forex_fetch_fx":      {Server: "forex", Remote: "fetch_fx"},
-	"mcp_forex_read_period":   {Server: "forex", Remote: "read_period"},
-	"mcp_forex_list_periods":  {Server: "forex", Remote: "list_periods"},
+// repeatableMeta checks that the model-selected tool is registered and marked
+// repeatable in mcp.json (or is a local repeatable tool such as calc).
+func (a *app) repeatableMeta(name string) (tools.ToolMeta, error) {
+	meta, ok := a.tools.Meta(name)
+	if !ok {
+		return tools.ToolMeta{}, fmt.Errorf("инструмент %q не найден; доступны: %s", name, strings.Join(a.tools.RepeatableNames(), ", "))
+	}
+	if !meta.Repeatable {
+		return tools.ToolMeta{}, fmt.Errorf("инструмент %q не разрешён для планировщика; доступны: %s", name, strings.Join(a.tools.RepeatableNames(), ", "))
+	}
+	return meta, nil
 }
 
 // runToolOnce is the one-shot wrapper: «через 30 секунд», «собери отчёт один
@@ -1858,9 +1849,9 @@ func (a *app) runToolOnce(raw json.RawMessage) (string, error) {
 	if args.Tool == "" {
 		return "", fmt.Errorf("run_tool_once: tool обязателен")
 	}
-	meta, ok := scheduledTools[args.Tool]
-	if !ok {
-		return "", fmt.Errorf("run_tool_once: инструмент %q не разрешён; доступны: calc, mcp_rates_currency_rate, mcp_forex_fetch_fx, mcp_forex_read_period, mcp_forex_list_periods", args.Tool)
+	meta, err := a.repeatableMeta(args.Tool)
+	if err != nil {
+		return "", fmt.Errorf("run_tool_once: %w", err)
 	}
 	delay, err := optionalSecondsDuration(args.DelaySeconds)
 	if err != nil {
@@ -1874,10 +1865,7 @@ func (a *app) runToolOnce(raw json.RawMessage) (string, error) {
 	if err := json.Unmarshal(callArgs, &argObject); err != nil {
 		return "", fmt.Errorf("run_tool_once: args должен быть JSON-объектом: %w", err)
 	}
-	if meta.Server == "" && args.Tool != "calc" {
-		return "", fmt.Errorf("run_tool_once: локальный инструмент %q не поддержан", args.Tool)
-	}
-	if meta.Server != "" {
+	if meta.Source == "mcp" {
 		if a.mcpClient == nil {
 			return "", fmt.Errorf("run_tool_once: MCP не подключён")
 		}
@@ -1918,18 +1906,21 @@ func (a *app) runToolOnce(raw json.RawMessage) (string, error) {
 	return string(out), nil
 }
 
-// runToolSchedule is the generic, deliberately narrow scheduler: the model may
-// repeat only arithmetic and read-only rate tools. It never accepts an
-// arbitrary tool name, and MCP calls use CallTrusted because the tool list is
-// fixed by code, not by the model.
+// runToolSchedule is the generic scheduler. It accepts any tool marked
+// repeatable in the registry, which is configured per MCP server in mcp.json
+// or set on a local tool. MCP calls use CallTrusted because the registry
+// already checked that this connection exists and the tool is read-only.
 func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 	args := struct {
-		Tool        string          `json:"tool"`
-		Args        json.RawMessage `json:"args"`
-		IntervalSec int             `json:"interval_seconds"`
-		DelaySec    int             `json:"delay_seconds"`
-		DurationSec int             `json:"duration_seconds"`
-		ReportEvery int             `json:"report_every_seconds"`
+		Tool            string          `json:"tool"`
+		Args            json.RawMessage `json:"args"`
+		IntervalSec     int             `json:"interval_seconds"`
+		DelaySec        int             `json:"delay_seconds"`
+		DurationSec     int             `json:"duration_seconds"`
+		ReportEvery     int             `json:"report_every_seconds"`
+		SummaryTool     string          `json:"summary_tool"`
+		SummaryArgs     json.RawMessage `json:"summary_args"`
+		SummaryEverySec int             `json:"summary_every_seconds"`
 	}{
 		IntervalSec: 5,
 		DurationSec: 120,
@@ -1944,9 +1935,9 @@ func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 	if args.Tool == "" {
 		return "", fmt.Errorf("run_tool_schedule: tool обязателен")
 	}
-	meta, ok := scheduledTools[args.Tool]
-	if !ok {
-		return "", fmt.Errorf("run_tool_schedule: инструмент %q не разрешён; доступны: calc, mcp_rates_currency_rate, mcp_forex_fetch_fx, mcp_forex_read_period, mcp_forex_list_periods", args.Tool)
+	meta, err := a.repeatableMeta(args.Tool)
+	if err != nil {
+		return "", fmt.Errorf("run_tool_schedule: %w", err)
 	}
 	if args.IntervalSec < 1 {
 		return "", fmt.Errorf("run_tool_schedule: interval_seconds должен быть не меньше 1")
@@ -1955,8 +1946,8 @@ func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("run_tool_schedule: delay_seconds: %w", err)
 	}
-	if args.DurationSec < 10 {
-		return "", fmt.Errorf("run_tool_schedule: duration_seconds должен быть не меньше 10")
+	if args.DurationSec < 1 {
+		return "", fmt.Errorf("run_tool_schedule: duration_seconds должен быть не меньше 1")
 	}
 	duration, err := secondsDuration(args.DurationSec)
 	if err != nil {
@@ -1965,8 +1956,8 @@ func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 	if args.ReportEvery <= 0 {
 		args.ReportEvery = 60
 	}
-	if args.ReportEvery < 10 {
-		return "", fmt.Errorf("run_tool_schedule: report_every_seconds должен быть не меньше 10")
+	if args.ReportEvery < 1 {
+		return "", fmt.Errorf("run_tool_schedule: report_every_seconds должен быть не меньше 1")
 	}
 	if args.ReportEvery > args.DurationSec {
 		args.ReportEvery = args.DurationSec
@@ -1979,10 +1970,7 @@ func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 	if err := json.Unmarshal(callArgs, &argObject); err != nil {
 		return "", fmt.Errorf("run_tool_schedule: args должен быть JSON-объектом: %w", err)
 	}
-	if meta.Server == "" && args.Tool != "calc" {
-		return "", fmt.Errorf("run_tool_schedule: локальный инструмент %q не поддержан", args.Tool)
-	}
-	if meta.Server != "" {
+	if meta.Source == "mcp" {
 		if a.mcpClient == nil {
 			return "", fmt.Errorf("run_tool_schedule: MCP не подключён")
 		}
@@ -1991,17 +1979,56 @@ func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 		}
 	}
 
+	args.SummaryTool = strings.TrimSpace(args.SummaryTool)
+	summaryArgs := args.SummaryArgs
+	summaryEvery := time.Duration(0)
+	if args.SummaryTool != "" {
+		summaryMeta, err := a.repeatableMeta(args.SummaryTool)
+		if err != nil {
+			return "", fmt.Errorf("run_tool_schedule: summary_tool: %w", err)
+		}
+		if summaryMeta.Source == "mcp" {
+			if a.mcpClient == nil {
+				return "", fmt.Errorf("run_tool_schedule: MCP не подключён")
+			}
+			if !a.mcpClient.Has(summaryMeta.Server) {
+				return "", fmt.Errorf("run_tool_schedule: MCP-сервер %s не подключён; проверьте mcp.json", summaryMeta.Server)
+			}
+		}
+		if args.SummaryEverySec <= 0 {
+			args.SummaryEverySec = 60
+		}
+		if args.SummaryEverySec > args.DurationSec {
+			args.SummaryEverySec = args.DurationSec
+		}
+		summaryEvery = time.Duration(args.SummaryEverySec) * time.Second
+		if len(summaryArgs) == 0 || string(summaryArgs) == "null" {
+			summaryArgs = json.RawMessage("{}")
+		}
+		var summaryArgObject map[string]any
+		if err := json.Unmarshal(summaryArgs, &summaryArgObject); err != nil {
+			return "", fmt.Errorf("run_tool_schedule: summary_args должен быть JSON-объектом: %w", err)
+		}
+	}
+
 	ctx, cancel := context.WithCancel(a.turnContext())
 	defer cancel()
 
+	summaries := make([]scheduler.ToolResult, 0)
 	results, err := scheduler.RunTool(ctx, a, scheduler.ToolConfig{
-		Tool:        args.Tool,
-		Args:        callArgs,
-		Interval:    time.Duration(args.IntervalSec) * time.Second,
-		Delay:       delay,
-		Duration:    duration,
-		ReportEvery: time.Duration(args.ReportEvery) * time.Second,
-		Log:         a.ui.trace,
+		Tool:         args.Tool,
+		Args:         callArgs,
+		Interval:     time.Duration(args.IntervalSec) * time.Second,
+		Delay:        delay,
+		Duration:     duration,
+		ReportEvery:  time.Duration(args.ReportEvery) * time.Second,
+		SummaryTool:  args.SummaryTool,
+		SummaryArgs:  summaryArgs,
+		SummaryEvery: summaryEvery,
+		Log:          a.ui.trace,
+		OnSummary: func(res scheduler.ToolResult) {
+			summaries = append(summaries, res)
+		},
 	})
 	if err != nil {
 		return "", fmt.Errorf("run_tool_schedule: %w", err)
@@ -2012,11 +2039,13 @@ func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 		Runs            int                    `json:"runs"`
 		DurationSeconds int                    `json:"duration_seconds"`
 		Results         []scheduler.ToolResult `json:"results"`
+		Summaries       []scheduler.ToolResult `json:"summaries,omitempty"`
 	}{
 		Tool:            args.Tool,
 		Runs:            len(results),
 		DurationSeconds: args.DurationSec,
 		Results:         results,
+		Summaries:       summaries,
 	})
 	if err != nil {
 		return "", err
@@ -2024,14 +2053,15 @@ func (a *app) runToolSchedule(raw json.RawMessage) (string, error) {
 	return string(out), nil
 }
 
-// CallTool implements scheduler.ToolCaller. The allowed set is checked again
-// here, so even an internal caller cannot expand it by passing another name.
+// CallTool implements scheduler.ToolCaller. The repeatable flag is checked
+// again here, so even an internal caller cannot expand the set by passing
+// another name. Local and MCP tools go through the same registry metadata.
 func (a *app) CallTool(ctx context.Context, name string, raw json.RawMessage) (string, error) {
-	meta, ok := scheduledTools[name]
-	if !ok {
-		return "", fmt.Errorf("инструмент %q не разрешён для планировщика", name)
+	meta, err := a.repeatableMeta(name)
+	if err != nil {
+		return "", err
 	}
-	if meta.Server == "" {
+	if meta.Source != "mcp" {
 		call := llm.ToolCall{ID: "schedule", Type: "function"}
 		call.Function.Name = name
 		call.Function.Arguments = string(raw)
@@ -2045,166 +2075,6 @@ func (a *app) CallTool(ctx context.Context, name string, raw json.RawMessage) (s
 		return "", fmt.Errorf("MCP не подключён")
 	}
 	return a.mcpClient.CallTrusted(ctx, meta.Server, meta.Remote, raw)
-}
-
-// runForexSchedule is the chat-facing wrapper around scheduler.Run. The model
-// chooses the schedule from the user's words; the code validates it, runs the
-// blocking loop and returns the final report. Numbers are computed by forex
-// and scheduler, never by the model.
-func (a *app) runForexSchedule(raw json.RawMessage) (string, error) {
-	args := struct {
-		Pair               string `json:"pair"`
-		IntervalSeconds    int    `json:"interval_seconds"`
-		DelaySeconds       int    `json:"delay_seconds"`
-		DurationSeconds    int    `json:"duration_seconds"`
-		SummaryEverySecond int    `json:"summary_every_seconds"`
-	}{
-		Pair:               "USD/RUB",
-		IntervalSeconds:    5,
-		DurationSeconds:    120,
-		SummaryEverySecond: 0,
-	}
-	if len(raw) > 0 && string(raw) != "null" {
-		if err := json.Unmarshal(raw, &args); err != nil {
-			return "", fmt.Errorf("run_forex_schedule: %w", err)
-		}
-	}
-	base, quote, err := parsePair(args.Pair)
-	if err != nil {
-		return "", fmt.Errorf("run_forex_schedule: %w", err)
-	}
-	if args.IntervalSeconds < 1 {
-		return "", fmt.Errorf("run_forex_schedule: interval_seconds должен быть не меньше 1")
-	}
-	delay, err := optionalSecondsDuration(args.DelaySeconds)
-	if err != nil {
-		return "", fmt.Errorf("run_forex_schedule: delay_seconds: %w", err)
-	}
-	if args.DurationSeconds < 10 {
-		return "", fmt.Errorf("run_forex_schedule: duration_seconds должен быть не меньше 10")
-	}
-	duration, err := secondsDuration(args.DurationSeconds)
-	if err != nil {
-		return "", fmt.Errorf("run_forex_schedule: duration_seconds: %w", err)
-	}
-	if args.SummaryEverySecond < 0 {
-		return "", fmt.Errorf("run_forex_schedule: summary_every_seconds не может быть отрицательным")
-	}
-	if args.SummaryEverySecond > 0 && args.SummaryEverySecond < 10 {
-		return "", fmt.Errorf("run_forex_schedule: summary_every_seconds должен быть 0 или не меньше 10")
-	}
-	if args.SummaryEverySecond > args.DurationSeconds {
-		return "", fmt.Errorf("run_forex_schedule: summary_every_seconds не может быть больше duration_seconds")
-	}
-	if a.mcpClient == nil {
-		return "", fmt.Errorf("run_forex_schedule: MCP не подключён")
-	}
-	if !a.mcpClient.Has("forex") {
-		return "", fmt.Errorf("run_forex_schedule: MCP-сервер forex не подключён; проверьте mcp.json и bin/mcp-forex")
-	}
-
-	var last forex.Report
-	runs := 0
-	summaries := make([]string, 0)
-	var summaryMu sync.Mutex
-	ctx, cancel := context.WithCancel(a.turnContext())
-	defer cancel()
-
-	cfg := scheduler.Config{
-		Server:       "forex",
-		Base:         base,
-		Quote:        quote,
-		Interval:     time.Duration(args.IntervalSeconds) * time.Second,
-		Delay:        delay,
-		Duration:     duration,
-		SummaryEvery: time.Duration(args.SummaryEverySecond) * time.Second,
-		// Runs не ограничивает цикл в режиме Duration, но даёт прогрессу
-		// ожидаемый знаменатель: [запуск 1/24], а не [запуск 1].
-		Runs: args.DurationSeconds / args.IntervalSeconds,
-		Log:  a.ui.trace,
-		OnReport: func(success int, rep forex.Report) {
-			runs = success
-			last = rep
-		},
-	}
-	// Summarize is opt-in: a schedule without an explicit summary request
-	// must not spend a local-model call and must not print [сводка] lines.
-	if args.SummaryEverySecond > 0 {
-		cfg.Summarize = func(ctx context.Context, rep forex.Report) (string, error) {
-			text, err := a.summarizeForexReport(ctx, rep)
-			if err == nil {
-				summaryMu.Lock()
-				summaries = append(summaries, text)
-				summaryMu.Unlock()
-			}
-			return text, err
-		}
-	}
-	if err := scheduler.Run(ctx, a.mcpClient, cfg); err != nil {
-		return "", fmt.Errorf("run_forex_schedule: %w", err)
-	}
-	if runs == 0 {
-		return "", fmt.Errorf("run_forex_schedule: не собрано ни одного замера")
-	}
-
-	out, err := json.Marshal(struct {
-		Runs            int          `json:"runs"`
-		DurationSeconds int          `json:"duration_seconds"`
-		Report          forex.Report `json:"report"`
-		Summaries       []string     `json:"summaries"`
-	}{
-		Runs:            runs,
-		DurationSeconds: args.DurationSeconds,
-		Report:          last,
-		Summaries:       summaries,
-	})
-	if err != nil {
-		return "", err
-	}
-	return string(out), nil
-}
-
-// summarizeForexReport asks the local summary model to describe a report that
-// has already been calculated. The prompt forbids inventing or recalculating
-// numbers: the model is a writer here, not an accountant.
-func (a *app) summarizeForexReport(ctx context.Context, rep forex.Report) (string, error) {
-	if a.summary == nil || !a.summary.Configured() {
-		return "", fmt.Errorf("модель сводки не настроена")
-	}
-	model := config.DefaultSummaryModel()
-	if a.hist != nil && a.hist.SummaryModel() != "" {
-		model = a.hist.SummaryModel()
-	}
-	payload, err := json.Marshal(map[string]any{
-		"pair":  rep.Base + "/" + rep.Quote,
-		"count": rep.Count,
-		"min":   rep.Min,
-		"max":   rep.Max,
-		"avg":   rep.Avg,
-		"delta": rep.Delta,
-		"first": map[string]any{"rate": rep.First.Rate, "at": rep.First.FetchedAt},
-		"last":  map[string]any{"rate": rep.Last.Rate, "at": rep.Last.FetchedAt},
-	})
-	if err != nil {
-		return "", err
-	}
-	system := "Ты — аналитик валютного курса. По готовым агрегатам напиши short summary " +
-		"на русском: 2–3 предложения. Используй только числа из JSON, не пересчитывай их " +
-		"и не выдумывай новых. Скажи направление движения, диапазон и заметность тренда. " +
-		"Не давай инвестиционных рекомендаций и не добавляй заголовков."
-	user := "Агрегаты по всем замерам с начала проверки:\n" + string(payload)
-	resp, err := a.summary.Chat(ctx, model, []llm.Message{
-		{Role: "system", Content: system},
-		{Role: "user", Content: user},
-	}, nil, 0.2)
-	if err != nil {
-		return "", fmt.Errorf("сводка: %w", err)
-	}
-	text := strings.TrimSpace(resp.Content)
-	if text == "" {
-		return "", fmt.Errorf("сводка: пустой ответ модели")
-	}
-	return strings.Join(strings.Fields(text), " "), nil
 }
 
 // secondsDuration converts a user-provided number of seconds without
@@ -2246,7 +2116,27 @@ func parsePair(value string) (string, string, error) {
 	return base, quote, nil
 }
 
+var (
+	shutdownOnce  sync.Once
+	shutdownFuncs []func()
+)
+
+// registerShutdown adds a cleanup that must run even if fatalf calls os.Exit.
+// Normal exits still use the usual defers; cleanups must be idempotent.
+func registerShutdown(f func()) {
+	shutdownFuncs = append(shutdownFuncs, f)
+}
+
+func runShutdown() {
+	shutdownOnce.Do(func() {
+		for i := len(shutdownFuncs) - 1; i >= 0; i-- {
+			shutdownFuncs[i]()
+		}
+	})
+}
+
 func fatalf(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, "ошибка: "+format+"\n", args...)
+	runShutdown()
 	os.Exit(1)
 }

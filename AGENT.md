@@ -63,7 +63,7 @@ export LLM_SUMMARY_BASE_URL=http://localhost:11434/v1
 main.go               CLI: флаги, REPL, команды, printContext, офлайн-ветки
 cmd/mcp-cbr/          MCP-сервер курсов ЦБ РФ (день 17)
 cmd/mcp-forex/        MCP-сервер Coinbase spot и JSONL-журнала (день 18)
-cmd/mcp-pipeline/     MCP-сервер search → summarize → save_to_file (день 19)
+cmd/mcp-text/     MCP-сервер search → summarize → save_to_file (день 19)
 cmd/mcp-fetch/        локальный HTTP-fetch MCP (день 17)
 memory_cmd.go         /memory, -memory-report, -import-memory
 profile_cmd.go        /profile: именованные профили, переключение, правка
@@ -82,7 +82,7 @@ internal/forex/       Coinbase spot, append-only JSONL-журнал и отчё�
                       (день 18)
 internal/scheduler/   фоновый цикл fetch → save → read_period → отчёт,
                       а также повторение разрешённого инструмента (день 18)
-internal/pipeline/    цепочка search → summarize → save_to_file и
+internal/text/    цепочка search → summarize → save_to_file и
                       предсказуемая остановка на пустом/ошибке (день 19)
 internal/tools/       реестр инструментов: now, calc, find_riddle (tasks.txt),
                       task_transition — запрос перехода задачи (день 13)
@@ -177,7 +177,7 @@ ANALYSIS.md           отчёт дня 10: сравнение стратеги�
 который уходит в системный промпт, поэтому отсутствие старых значений можно
 проверить напрямую, а не спрашивать модель.
 
-## MCP (дни 16–19)
+## MCP (дни 16–20)
 
 MCP — общая настройка агента, а не только демо. `mcp.json` ищется по
 `-mcp-config` → `MCP_CONFIG` → `./mcp.json` → `~/.config/goagent/mcp.json` →
@@ -185,12 +185,17 @@ MCP — общая настройка агента, а не только дем�
 их инструменты регистрируются как `mcp_<server>_<tool>` и попадают в
 `/tools`, `-script` и после `/new`/`/session`.
 
-`internal/mcp/client.go` подключается через официальный
+MCP `internal/mcp/client.go` подключается через официальный
 `github.com/modelcontextprotocol/go-sdk` (`CommandTransport`, stdio),
 вызывает `tools/list` с курсором и `tools/call`. `allow` — белый список
-инструментов; `write_file` у filesystem-сервера не регистрируется. Схема
-`InputSchema` превращается в `map[string]any`, описание можно перекрыть
-`descriptions`.
+инструментов; если он пуст, регистрируются все. Схема `InputSchema`
+превращается в `map[string]any`, описание можно перекрыть `descriptions`.
+`Manager` держит таблицу `Route`, поэтому одинаковые remote-имена на разных
+серверах получают разные `mcp_<server>_<tool>` и не перезаписывают друг
+друга. На старте `Manager` поднимает серверы только для `tools/list`, затем
+закрывает сессии; каждый вызов открывает соединение заново и закрывает его
+после ответа. `StatusReport` и `mcp_status` показывают доступные и упавшие
+серверы, а `session` в JSON — открыто ли соединение в данный момент.
 
 Апрув стоит в коде до `ToolRegistry.Execute`, а не в промпте: `Tool.Approval`
 (`allow/ask/deny`) и `Agent.SetApprover`. `y` — один раз, `n` — отказ
@@ -216,7 +221,7 @@ link-local). `-dump-request <path>` пишет NDJSON тел запросов к
 `session.jsonl`.
 
 Свой MCP-сервер — обычный бинарник в `cmd/`: `mcp-cbr` (курсы ЦБ РФ),
-`mcp-forex` (Coinbase spot + JSONL), `mcp-pipeline` (`search` → `summarize`
+`mcp-forex` (Coinbase spot + JSONL), `mcp-text` (`search` → `summarize`
 → `save_to_file`) и `mcp-fetch` (локальный HTTP). Он запускается как
 дочерний процесс по `mcp.json`, общается по stdio и не является частью
 бинаря `goagent`. Планировщик вызывает такие серверы через
@@ -231,13 +236,14 @@ MCP-серверы запускаются в отдельной process group, �
 
 ## Планировщик и накопление (день 18)
 
-Планировщик работает в двух режимах. В чате модель вызывает локальный
-инструмент `run_forex_schedule`: пользователь формулирует расписание словами,
-код проверяет аргументы и запускает блокирующий цикл. Второй режим — CLI без
+Планировщик работает в двух режимах. В чате модель сама строит цепочку:
+`run_tool_schedule` повторяет `mcp_forex_collect_forex`, а раз в минуту
+вызывает `mcp_forex_summary_summary_forex`. Второй режим — CLI без
 чат-модели, для фоновых прогонов и старого демо. MCP-серверы поднимаются до
-настройки LLM, затем `internal/scheduler` вызывает `forex/fetch_fx`,
-`forex/save_tick` и по времени `forex/read_period`. У `read_period` есть
-`summary=true` (агрегаты и `runs` без сырых тиков) и `limit`/`offset`; отдельный
+настройки LLM, затем `internal/scheduler` вызывает `forex/fetch_fx` (или
+`collect_forex`), `forex/save_tick` и по времени
+`forex_summary/summary_forex`. У `read_period` есть `summary=true`
+(агрегаты и `runs` без сырых тиков) и `limit`/`offset`; отдельный
 `list_periods` возвращает только серии журнала.
 
 Чат-сценарий:
@@ -247,12 +253,14 @@ MCP-серверы запускаются в отдельной process group, �
 каждую минуту выводи сводку, заверши через 2 минуты.
 ```
 
-Модель вызывает `run_forex_schedule` с `interval_seconds`, `duration_seconds`,
-`summary_every_seconds` и `pair`. Числа считает `internal/forex`, а текстовую
-сводку — локальная модель через `LLM_SUMMARY_*`. Сводка идёт параллельно
-сборам: медленный ответ qwen не сдвигает следующий замер. Ошибка сводки не
-отменяет числовой отчёт. `summary_every_seconds` необязателен: без него
-(или при 0) текстовых сводок нет, остаётся только финальный числовой отчёт.
+Модель вызывает `run_tool_schedule` с `tool: mcp_forex_collect_forex`,
+`interval_seconds`, `duration_seconds`, `summary_tool:
+mcp_forex_summary_summary_forex` и `summary_every_seconds`. Числа и текст
+сводки считает MCP-сервер `forex_summary`: это детерминированный отчёт по
+журналу, без вызова LLM. Планировщик подставляет `from` (начало серии) в
+аргументы сводки. Ошибка сводки не отменяет числовой отчёт.
+`summary_tool` необязателен: без него остаётся только финальный числовой
+отчёт.
 
 Для одиночного отложенного действия есть `run_tool_once`: он принимает
 только `tool`, `args` и `delay_seconds` и вызывает инструмент ровно один раз.
@@ -261,12 +269,11 @@ MCP-серверы запускаются в отдельной process group, �
 
 Для повторяющихся вызовов без сохранения и сводки есть второй инструмент —
 `run_tool_schedule`. Он принимает `tool`, `args`, `delay_seconds`,
-`interval_seconds`, `duration_seconds` и `report_every_seconds`, но набор
-инструментов закрыт кодом: `calc`, `mcp_rates_currency_rate` (ЦБ РФ),
-`mcp_forex_fetch_fx` (Coinbase spot), `mcp_forex_read_period` (сырые тики
-или `summary:true`) и `mcp_forex_list_periods` (серии журнала). Модель не
-может подставить произвольный MCP-инструмент. `delay_seconds` откладывает
-первый запуск. Результаты всех запусков возвращаются в JSON, а ход диалога
+`interval_seconds`, `duration_seconds`, `report_every_seconds`,
+`summary_tool`, `summary_args` и `summary_every_seconds`. Набор инструментов
+строится из `schedule` в `mcp.json`; модель не может подставить
+незарегистрированный инструмент. `delay_seconds` откладывает первый запуск.
+Результаты всех запусков и сводки возвращаются в JSON, а ход диалога
 блокируется до конца расписания.
 
 ```json
@@ -306,20 +313,44 @@ min/max/avg/delta по **всем** замерам периода, а не по 
 проверка — `scripts/day18-chat.sh` / `scripts/check_day18_chat.py` и
 `scripts/day18-demo.sh` / `scripts/check_day18.py`.
 
+## Оркестрация MCP (день 20)
+
+`Manager` собирает инструменты всех серверов в один `ToolRegistry` и хранит
+`routes: map[string]Route`. Модель видит `Route.Exposed`; вызов уходит в
+`Route.Server`/`Remote`. Имя `mcp_<server>_<tool>` санитизируется до
+`[A-Za-z0-9_-]`, ограничивается 64 символами, при коллизии получает `_2`,
+`_3`. Дубль имени в реестре — ошибка, а не тихая перезапись.
+
+`Start` поднимает серверы параллельно, получает `tools/list` и закрывает
+стартовые сессии; в статусе остаётся каталог инструментов. `required: true`
+роняет запуск и закрывает уже поднятые соединения, `required: false`
+оставляет warning. `Close` параллельный и идемпотентный. `StatusReport`
+добавляется в промпт, `mcp_status` отдаёт JSON (`connected` — сервер
+обнаружен, `session` — соединение открыто), `StatusLines` печатает
+недоступные серверы. Правило 8 запрещает выдумывать результат упавшего
+сервера.
+
+`schedule` в `mcp.json` помечает инструменты `Repeatable`; enum
+`run_tool_schedule`/`run_tool_once` строится из реестра, а `CallTool`
+маршрутизирует local/MCP по `ToolMeta`. Новый сервер не требует правок
+Go-кода. Демо — `testdata/day20-mcp.json` (`notes`, `docs`, `text`, `forex`,
+`forex_summary`, `broken`), `scripts/day20-demo.sh`, checker `scripts/check_day20.py`
+(68 проверок), видео `video/оркестрация-mcp-день-20.mp4`.
+
 ## Композиция MCP (день 19)
 
-`cmd/mcp-pipeline` — один сервер с тремя инструментами: `search` рекурсивно
+`cmd/mcp-text` — один сервер с тремя инструментами: `search` рекурсивно
 ищет по текстовым файлам workdir, `summarize` делает экстрактивное резюме по
-`items`, а `save_to_file` пишет текст внутри `PIPELINE_OUT_DIR`
+`items`, а `save_to_file` пишет текст внутри `TEXT_OUT_DIR`
 (`<workdir>/reports`). Локального `run_pipeline` больше нет: модель сама
 строит цепочку и передаёт данные между вызовами.
 
 Порядок для просьбы «найди, сделай резюме и сохрани»:
 
 ```json
-mcp_pipeline_search({"query": "MCP", "path": "notes"})
-mcp_pipeline_summarize({"items": [...], "max_sentences": 5})
-mcp_pipeline_save_to_file({"path": "mcp-summary.md", "content": "..."})
+mcp_text_search({"query": "MCP", "path": "notes"})
+mcp_text_summarize({"items": [...], "max_sentences": 5})
+mcp_text_save_to_file({"path": "mcp-summary.md", "content": "..."})
 ```
 
 `search` возвращает `items`; их массив целиком передаётся в `summarize`.
@@ -336,13 +367,15 @@ mcp_pipeline_save_to_file({"path": "mcp-summary.md", "content": "..."})
 Пустой `search` и ошибка любого шага возвращаются модели как данные/ошибка,
 а не как повод продолжать. В системный промпт добавлены правила 6 и 7: при
 пустом результате или ошибке не выдумывать данные и не вызывать следующий
-шаг; для цепочки самому передавать `items` из `search` в `summarize`, а
-`summary` — в `content` `save_to_file`.
+шаг; если следующий шаг требует данные предыдущего, передать их явно в
+аргументах.
 
-Флаги `empty`/`fail` остаются тестовыми для MCP-сервера. Актуальное демо —
-четыре forex-сценария: успешная цепочка `USD/RUB`, 404 на `USD/ZZZ`,
-деление на ноль и отказ сохранения в `~/secret`. Проверка —
-`scripts/check_day19.py` (**35 проверок**). В демо стоит
+Флаги `empty`/`fail` остаются тестовыми для MCP-сервера. Демо дня 19 —
+три сценария одного сервера: успешная цепочка `search → summarize →
+save_to_file`, пустой `search` (остановка на шаге 1) и ошибка
+`summarize` (остановка на шаге 2). Проверка —
+`scripts/check_day19.py` (**35 проверок**); видео —
+`video/один-сервер-день-19.mp4`. В демо стоит
 `-max-tool-chars 6000`: при стандартных 4000 символах модель видит только
 часть `items` и делает лишние `search`, чтобы восстановить данные.
 
@@ -350,8 +383,9 @@ mcp_pipeline_save_to_file({"path": "mcp-summary.md", "content": "..."})
 
 У модели один sandbox, по умолчанию `~/goagent-work`. Его выбирает
 `-workdir`, затем `AGENT_WORK_DIR`, иначе домашний каталог. При старте
-создаются `notes/` и `reports/`; `MCP_FS_ROOT`, `PIPELINE_SEARCH_ROOT` и
-`PIPELINE_OUT_DIR` выставляются из него до запуска MCP-серверов.
+создаются `notes/`, `docs/` и `reports/`; `MCP_FS_ROOT`, `TEXT_SEARCH_ROOT` и
+`TEXT_OUT_DIR` выставляются из него до запуска MCP-серверов (старые
+`PIPELINE_*` остаются алиасами).
 
 `internal/workspace.Resolve` принимает только относительный путь, проверяет
 `Abs`/`Rel` и `EvalSymlinks`, поэтому `..`, абсолютный путь и symlink за

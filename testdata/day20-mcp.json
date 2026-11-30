@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "approval": "allow",
+  "servers": [
+    {
+      "name": "notes",
+      "command": "uvx",
+      "args": [
+        "--from",
+        "filesystem-mcp",
+        "filesystem-mcp",
+        "${NOTES_ROOT}"
+      ],
+      "required": false,
+      "schedule": [
+        "read_file",
+        "list_directory"
+      ],
+      "descriptions": {
+        "list_allowed_directories": "Показать корень, который этот сервер может читать",
+        "list_directory": "Показать файлы в каталоге заметок",
+        "read_file": "Прочитать текстовый файл из каталога заметок",
+        "write_file": "Записать текстовый файл в каталог заметок"
+      },
+      "rules": {
+        "read_file": {
+          "path_under": "${NOTES_ROOT}",
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
+        },
+        "list_directory": {
+          "path_under": "${NOTES_ROOT}"
+        },
+        "write_file": {
+          "path_under": "${NOTES_ROOT}",
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
+        }
+      }
+    },
+    {
+      "name": "docs",
+      "command": "uvx",
+      "args": [
+        "--from",
+        "filesystem-mcp",
+        "filesystem-mcp",
+        "${DOCS_ROOT}"
+      ],
+      "required": false,
+      "schedule": [
+        "read_file",
+        "list_directory"
+      ],
+      "descriptions": {
+        "list_allowed_directories": "Показать корень, который этот сервер может читать",
+        "list_directory": "Показать файлы в каталоге документации",
+        "read_file": "Прочитать текстовый файл из каталога документации",
+        "write_file": "Записать текстовый файл в каталог документации"
+      },
+      "rules": {
+        "read_file": {
+          "path_under": "${DOCS_ROOT}",
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
+        },
+        "list_directory": {
+          "path_under": "${DOCS_ROOT}"
+        },
+        "write_file": {
+          "path_under": "${DOCS_ROOT}",
+          "deny_names": [
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "id_rsa*",
+            "id_ed25519*",
+            "credentials*",
+            "secrets*"
+          ]
+        }
+      }
+    },
+    {
+      "name": "text",
+      "command": "./bin/mcp-text",
+      "args": [],
+      "required": false,
+      "env": {
+        "TEXT_SEARCH_ROOT": "${WORK}",
+        "TEXT_OUT_DIR": "${REPORTS}"
+      },
+      "schedule": [
+        "search",
+        "summarize"
+      ],
+      "descriptions": {
+        "search": "Найти текст в рабочем каталоге модели по запросу; count=0 означает, что данных нет.",
+        "summarize": "Сделать резюме по items от search; пустой items — ошибка шага 2.",
+        "save_to_file": "Сохранить готовый текст в файл внутри каталога вывода."
+      }
+    },
+    {
+      "name": "forex",
+      "command": "./bin/mcp-forex",
+      "args": [],
+      "required": false,
+      "env": {
+        "FOREX_STORE": "${FOREX_STORE}"
+      },
+      "schedule": [
+        "collect_forex"
+      ],
+      "allow": [
+        "collect_forex",
+        "read_period",
+        "list_periods"
+      ],
+      "descriptions": {
+        "collect_forex": "Получает текущий курс и сразу сохраняет замер в журнал. Один вызов = один замер для серии."
+      }
+    },
+    {
+      "name": "forex_summary",
+      "command": "./bin/mcp-forex-summary",
+      "args": [],
+      "required": false,
+      "env": {
+        "FOREX_STORE": "${FOREX_STORE}"
+      },
+      "schedule": [
+        "summary_forex"
+      ],
+      "allow": [
+        "summary_forex"
+      ],
+      "descriptions": {
+        "summary_forex": "Строит сводку по всем замерам периода: count, min, max, avg, delta и готовый текст."
+      }
+    },
+    {
+      "name": "broken",
+      "command": "./bin/mcp-missing",
+      "args": [],
+      "required": false
+    }
+  ]
+}
