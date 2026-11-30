@@ -217,16 +217,23 @@ func RunTool(ctx context.Context, caller ToolCaller, cfg ToolConfig) ([]ToolResu
 		return results, fmt.Errorf("планировщик: ни одного успешного запуска")
 	}
 
-	if cfg.SummaryTool != "" && success > lastSummaryRun {
-		res, err := callSummary(ctx, caller, cfg, started, len(summaries)+1)
-		if err != nil {
-			logf(fmt.Sprintf("[итоговая сводка] ошибка: %v", err))
-		} else {
-			summaries = append(summaries, res)
-			if cfg.OnSummary != nil {
-				cfg.OnSummary(res)
+	if cfg.SummaryTool != "" {
+		if success > lastSummaryRun {
+			res, err := callSummary(ctx, caller, cfg, started, len(summaries)+1)
+			if err != nil {
+				logf(fmt.Sprintf("[итоговая сводка] ошибка: %v", err))
+			} else {
+				summaries = append(summaries, res)
+				if cfg.OnSummary != nil {
+					cfg.OnSummary(res)
+				}
+				logf(fmt.Sprintf("[итоговая сводка] %s → %s", cfg.SummaryTool, shortLine(res.Output, 220)))
 			}
-			logf(fmt.Sprintf("[итоговая сводка] %s → %s", cfg.SummaryTool, shortLine(res.Output, 220)))
+		} else if len(summaries) > 0 {
+			// Последняя периодическая сводка уже покрывает все запуски.
+			// Не вызываем инструмент повторно, но помечаем её как итоговую.
+			final := summaries[len(summaries)-1]
+			logf(fmt.Sprintf("[итоговая сводка] %s → %s", cfg.SummaryTool, shortLine(final.Output, 220)))
 		}
 	}
 
