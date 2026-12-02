@@ -2,6 +2,7 @@ package rag
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -151,4 +152,98 @@ func ChunkDocument(doc, docID string, pages []Page, size, overlap int) []Chunk {
 		}
 	}
 	return chunks
+}
+
+var markdownHeadingRE = regexp.MustCompile(`^(#{1,6})\s+(.+?)\s*#*\s*$`)
+var logDateRE = regexp.MustCompile(`\b20\d{2}-\d{2}-\d{2}\b`)
+var logLevelRE = regexp.MustCompile(`\b(ERROR|WARN|WARNING|INFO|DEBUG|TRACE)\b`)
+
+// ChunkMarkdown splits a Markdown document by heading hierarchy.
+func ChunkMarkdown(doc, docID, text string, size, overlap int, fallbackTitle string) []Chunk {
+	text = NormalizeText(text)
+	if text == "" {
+		return nil
+	}
+	type heading struct {
+		level int
+		title string
+	}
+	var stack []heading
+	current := fallbackTitle
+	var chunks []Chunk
+	ordinal := 0
+	var body strings.Builder
+	flush := func() {
+		pieceText := NormalizeText(body.String())
+		body.Reset()
+		if pieceText == "" {
+			return
+		}
+		section := current
+		if section == "" {
+			section = fallbackTitle
+		}
+		for _, piece := range ChunkText(pieceText, size, overlap) {
+			chunks = append(chunks, Chunk{
+				ID:      fmt.Sprintf("%s:%04d", docID, ordinal),
+				Doc:     doc,
+				Section: section,
+				Heading: section,
+				Ordinal: ordinal,
+				Text:    piece,
+			})
+			ordinal++
+		}
+	}
+	inFence := false
+	for _, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "```") {
+			inFence = !inFence
+			body.WriteString(line)
+			body.WriteString("\n")
+			continue
+		}
+		if !inFence {
+			if match := markdownHeadingRE.FindStringSubmatch(trimmed); match != nil {
+				flush()
+				level := len(match[1])
+				for len(stack) > 0 && stack[len(stack)-1].level >= level {
+					stack = stack[:len(stack)-1]
+				}
+				stack = append(stack, heading{level: level, title: strings.TrimSpace(match[2])})
+				parts := make([]string, 0, len(stack))
+				for _, h := range stack {
+					parts = append(parts, h.title)
+				}
+				current = strings.Join(parts, " → ")
+				continue
+			}
+		}
+		body.WriteString(line)
+		body.WriteString("\n")
+	}
+	flush()
+	return chunks
+}
+
+// ChunkLog derives a section from a log chunk: date, severity, else title.
+func ChunkLog(doc, docID, text string, size, overlap int, fallbackTitle string) []Chunk {
+	chunks := ChunkDocument(doc, docID, []Page{{Number: 1, Text: text}}, size, overlap)
+	for i := range chunks {
+		section := logSection(chunks[i].Text, fallbackTitle)
+		chunks[i].Section = section
+		chunks[i].Heading = section
+	}
+	return chunks
+}
+
+func logSection(text, fallback string) string {
+	if date := logDateRE.FindString(text); date != "" {
+		return date
+	}
+	if level := logLevelRE.FindString(text); level != "" {
+		return strings.ToUpper(level)
+	}
+	return fallback
 }

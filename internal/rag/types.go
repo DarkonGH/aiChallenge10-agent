@@ -6,6 +6,7 @@ import "time"
 // Document describes one indexed source file.
 type Document struct {
 	Path   string `json:"path"`
+	File   string `json:"file,omitempty"`
 	Title  string `json:"title,omitempty"`
 	Source string `json:"source,omitempty"`
 	SHA256 string `json:"sha256"`
@@ -16,7 +17,9 @@ type Document struct {
 // Chunk is one retrievable piece of a document.
 type Chunk struct {
 	ID      string    `json:"id"`
+	ChunkID string    `json:"chunk_id,omitempty"`
 	Doc     string    `json:"doc"`
+	File    string    `json:"file,omitempty"`
 	Source  string    `json:"source,omitempty"`
 	Title   string    `json:"title,omitempty"`
 	Section string    `json:"section,omitempty"`
@@ -53,6 +56,7 @@ type Index struct {
 type Hit struct {
 	Score   float64 `json:"score"`
 	Doc     string  `json:"doc"`
+	File    string  `json:"file,omitempty"`
 	Source  string  `json:"source,omitempty"`
 	Title   string  `json:"title,omitempty"`
 	Section string  `json:"section,omitempty"`

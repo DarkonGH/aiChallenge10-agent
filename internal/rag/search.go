@@ -47,6 +47,7 @@ func Search(ctx context.Context, idx *Index, query string, topK int) ([]Hit, err
 		hits = append(hits, Hit{
 			Score:   Cosine(q, chunk.Vector),
 			Doc:     chunk.Doc,
+			File:    chunk.File,
 			Source:  chunk.Source,
 			Title:   chunk.Title,
 			Section: chunk.Section,

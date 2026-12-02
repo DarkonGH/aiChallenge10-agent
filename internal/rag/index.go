@@ -64,20 +64,38 @@ func Build(ctx context.Context, out string, opts BuildOptions) (*Index, error) {
 		docID := hex.EncodeToString(sum[:])[:16]
 		source := sourceOf(file)
 		title := documentTitle(file, source, pages)
-		docChunks := ChunkDocument(filepath.ToSlash(file), docID, pages, size, overlap)
+		path := filepath.ToSlash(file)
+		var docChunks []Chunk
+		switch source {
+		case "markdown":
+			if len(pages) > 0 {
+				docChunks = ChunkMarkdown(path, docID, pages[0].Text, size, overlap, title)
+			}
+		case "log":
+			if len(pages) > 0 {
+				docChunks = ChunkLog(path, docID, pages[0].Text, size, overlap, title)
+			}
+		default:
+			docChunks = ChunkDocument(path, docID, pages, size, overlap)
+		}
 		if len(docChunks) == 0 {
 			continue
 		}
 		for i := range docChunks {
+			docChunks[i].File = path
+			docChunks[i].ChunkID = docChunks[i].ID
 			docChunks[i].Source = source
 			docChunks[i].Title = title
-			docChunks[i].Section = docChunks[i].Heading
+			if docChunks[i].Section == "" {
+				docChunks[i].Section = docChunks[i].Heading
+			}
 			if docChunks[i].Section == "" {
 				docChunks[i].Section = title
 			}
 		}
 		documents = append(documents, Document{
-			Path:   filepath.ToSlash(file),
+			Path:   path,
+			File:   path,
 			Title:  title,
 			Source: source,
 			SHA256: hex.EncodeToString(sum[:]),
@@ -135,6 +153,8 @@ func sourceOf(path string) string {
 		return "pdf"
 	case ".md", ".markdown":
 		return "markdown"
+	case ".log":
+		return "log"
 	case ".go", ".py", ".js", ".jsx", ".ts", ".tsx", ".c", ".h", ".cpp",
 		".rs", ".java", ".rb", ".sh", ".bash":
 		return "code"
