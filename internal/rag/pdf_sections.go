@@ -55,6 +55,7 @@ type pdfHeading struct {
 	Top   float64
 	Level int
 	Title string
+	Path  string
 }
 
 var numberedHeading = regexp.MustCompile(`^(\d+(?:\.\d+)*)[.)]?\s+(.+)$`)

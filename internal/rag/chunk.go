@@ -154,6 +154,44 @@ func ChunkDocument(doc, docID string, pages []Page, size, overlap int) []Chunk {
 	return chunks
 }
 
+// mergeTinyChunks склеивает заголовок/короткий фрагмент с следующим чанком
+// той же секции. Иначе структурный PDF даёт чанк из одного заголовка.
+func mergeTinyChunks(chunks []Chunk, minRunes int) []Chunk {
+	if minRunes <= 0 || len(chunks) < 2 {
+		return chunks
+	}
+	out := make([]Chunk, 0, len(chunks))
+	for i := 0; i < len(chunks); i++ {
+		cur := chunks[i]
+		if len([]rune(cur.Text)) < minRunes && i+1 < len(chunks) && chunks[i+1].Section == cur.Section {
+			chunks[i+1].Text = strings.TrimSpace(cur.Text + "\n\n" + chunks[i+1].Text)
+			continue
+		}
+		out = append(out, cur)
+	}
+	return out
+}
+
+// carryChunkOverlap добавляет хвост предыдущего чанка к следующему, если
+// ChunkText не сделал этого сам. Для structural переносим только внутри
+// одной секции; для fixed — через страницы и любые границы.
+func carryChunkOverlap(chunks []Chunk, overlap int, sameSection bool) []Chunk {
+	if overlap <= 0 || len(chunks) < 2 {
+		return chunks
+	}
+	for i := 1; i < len(chunks); i++ {
+		if sameSection && chunks[i].Section != chunks[i-1].Section {
+			continue
+		}
+		tail := tailRunes(chunks[i-1].Text, overlap)
+		if tail == "" || strings.HasPrefix(chunks[i].Text, tail) {
+			continue
+		}
+		chunks[i].Text = strings.TrimSpace(tail + "\n" + chunks[i].Text)
+	}
+	return chunks
+}
+
 var markdownHeadingRE = regexp.MustCompile(`^(#{1,6})\s+(.+?)\s*#*\s*$`)
 var logDateRE = regexp.MustCompile(`\b20\d{2}-\d{2}-\d{2}\b`)
 var logLevelRE = regexp.MustCompile(`\b(ERROR|WARN|WARNING|INFO|DEBUG|TRACE)\b`)

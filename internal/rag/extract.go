@@ -26,10 +26,16 @@ var skipDirs = map[string]bool{
 	"build": true, "dist": true, ".rag": true,
 }
 
-// Extract возвращает страницы документа. PDF читается через pdftotext -layout.
+// Extract читает документ без структурного разбиения PDF.
 func Extract(path string) ([]Page, error) {
+	return ExtractWithStrategy(path, "fixed")
+}
+
+// ExtractWithStrategy читает документ. Для PDF стратегия structural режет
+// страницу на смысловые секции по найденным заголовкам.
+func ExtractWithStrategy(path, strategy string) ([]Page, error) {
 	if strings.EqualFold(filepath.Ext(path), ".pdf") {
-		return extractPDF(path)
+		return extractPDF(path, strategy == "structural")
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -45,7 +51,7 @@ func Extract(path string) ([]Page, error) {
 	return []Page{{Number: 1, Text: text}}, nil
 }
 
-func extractPDF(path string) ([]Page, error) {
+func extractPDF(path string, structural bool) ([]Page, error) {
 	bin, err := exec.LookPath("pdftotext")
 	if err != nil {
 		return nil, fmt.Errorf("pdftotext не найден; установите poppler (brew install poppler)")
@@ -66,7 +72,13 @@ func extractPDF(path string) ([]Page, error) {
 	if len(pages) == 0 {
 		return nil, fmt.Errorf("%s: PDF не содержит текста (возможно, скан; нужен OCR)", path)
 	}
-	if sections, err := pdfSections(path); err == nil {
+	sections, headings, sectionErr := pdfSectionDetails(path)
+	if sectionErr != nil {
+		if fallback, err := pdfSections(path); err == nil {
+			sections = fallback
+		}
+	}
+	if sections != nil {
 		last := ""
 		for i := range pages {
 			if section := sections[pages[i].Number]; section != "" {
@@ -74,6 +86,26 @@ func extractPDF(path string) ([]Page, error) {
 			}
 			pages[i].Section = last
 		}
+	}
+	if structural && len(headings) > 0 {
+		var split []Page
+		previous := ""
+		for _, page := range pages {
+			pageHeads := headings[page.Number]
+			prefix := previous
+			if prefix == "" {
+				prefix = page.Section
+			}
+			split = append(split, splitPageByHeadings(page, pageHeads, prefix)...)
+			end := page.Section
+			for _, h := range pageHeads {
+				if h.Path != "" {
+					end = h.Path
+				}
+			}
+			previous = end
+		}
+		pages = split
 	}
 	return pages, nil
 }

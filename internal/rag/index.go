@@ -63,7 +63,7 @@ func Build(ctx context.Context, out string, opts BuildOptions) (*Index, error) {
 		if err != nil {
 			return nil, fmt.Errorf("rag: %s: %w", file, err)
 		}
-		pages, err := Extract(file)
+		pages, err := ExtractWithStrategy(file, strategy)
 		if err != nil {
 			return nil, err
 		}
@@ -72,18 +72,19 @@ func Build(ctx context.Context, out string, opts BuildOptions) (*Index, error) {
 		source := sourceOf(file)
 		title := documentTitle(file, source, pages)
 		path := filepath.ToSlash(file)
+		docName := filepath.Base(path)
 		var docChunks []Chunk
 		switch {
 		case strategy == "structural" && source == "markdown":
 			if len(pages) > 0 {
-				docChunks = ChunkMarkdown(path, docID, pages[0].Text, size, overlap, title)
+				docChunks = ChunkMarkdown(docName, docID, pages[0].Text, size, overlap, title)
 			}
 		case strategy == "structural" && source == "log":
 			if len(pages) > 0 {
-				docChunks = ChunkLog(path, docID, pages[0].Text, size, overlap, title)
+				docChunks = ChunkLog(docName, docID, pages[0].Text, size, overlap, title)
 			}
 		default:
-			docChunks = ChunkDocument(path, docID, pages, size, overlap)
+			docChunks = ChunkDocument(docName, docID, pages, size, overlap)
 		}
 		if len(docChunks) == 0 {
 			continue
@@ -100,9 +101,13 @@ func Build(ctx context.Context, out string, opts BuildOptions) (*Index, error) {
 				docChunks[i].Section = title
 			}
 		}
+		if strategy == "structural" {
+			docChunks = mergeTinyChunks(docChunks, 80)
+		}
+		docChunks = carryChunkOverlap(docChunks, overlap, strategy == "structural")
 		documents = append(documents, Document{
 			Path:   path,
-			File:   path,
+			File:   filepath.Base(path),
 			Title:  title,
 			Source: source,
 			SHA256: hex.EncodeToString(sum[:]),

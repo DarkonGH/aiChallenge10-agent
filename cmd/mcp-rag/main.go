@@ -24,8 +24,9 @@ var (
 	indexPath = envOr("RAG_INDEX", rag.DefaultIndexPath())
 	rootDir   = envOr("RAG_ROOT", ".")
 
-	mu      sync.Mutex
-	current *rag.Index
+	mu         sync.Mutex
+	current    *rag.Index
+	activePath = indexPath
 
 	indexMu sync.Mutex
 )
@@ -33,6 +34,7 @@ var (
 type searchArgs struct {
 	Query string `json:"query" jsonschema:"поисковый запрос"`
 	TopK  int    `json:"top_k,omitempty" jsonschema:"сколько фрагментов вернуть, по умолчанию 3"`
+	Index string `json:"index,omitempty" jsonschema:"имя индекса в каталоге RAG_INDEX; пусто — активный"`
 }
 
 type searchResult struct {
@@ -46,6 +48,7 @@ type indexArgs struct {
 	ChunkSize int      `json:"chunk_size,omitempty" jsonschema:"размер чанка в символах, по умолчанию 1000"`
 	Overlap   int      `json:"overlap,omitempty" jsonschema:"перекрытие чанков, по умолчанию 150"`
 	Strategy  string   `json:"strategy,omitempty" jsonschema:"стратегия chunking: structural (заголовки/разделы) или fixed (по размеру); по умолчанию structural"`
+	Index     string   `json:"index,omitempty" jsonschema:"имя индекса в каталоге RAG_INDEX; пусто — активный/основной"`
 }
 
 type reloadResult struct {
@@ -53,10 +56,19 @@ type reloadResult struct {
 	Stats    rag.Stats `json:"stats"`
 }
 
+type useArgs struct {
+	Index string `json:"index" jsonschema:"имя индекса в каталоге RAG_INDEX"`
+}
+
+type listResult struct {
+	Active  string      `json:"active"`
+	Indexes []rag.Stats `json:"indexes"`
+}
+
 func main() {
 	log.SetFlags(0)
 	if idx, err := rag.Load(indexPath); err == nil {
-		current = idx
+		setCurrent(indexPath, idx)
 	} else {
 		log.Printf("rag: индекс не загружен: %v", err)
 	}
@@ -90,13 +102,23 @@ func main() {
 		Description: "Перечитывает JSON-индекс с диска, например после внешней индексации.",
 	}, ragReload)
 
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "rag_use",
+		Description: "Выбирает активный JSON-индекс из каталога RAG_INDEX по имени (без пути).",
+	}, ragUse)
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "rag_list",
+		Description: "Показывает доступные JSON-индексы в каталоге RAG_INDEX и активный индекс.",
+	}, ragList)
+
 	if err := server.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 		log.Fatalf("mcp-rag: %v", err)
 	}
 }
 
 func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*mcp.CallToolResult, searchResult, error) {
-	idx, err := ensureIndex()
+	idx, err := indexFor(args.Index)
 	if err != nil {
 		return nil, searchResult{}, err
 	}
@@ -131,6 +153,10 @@ func ragIndex(ctx context.Context, _ *mcp.CallToolRequest, args indexArgs) (*mcp
 	indexMu.Lock()
 	defer indexMu.Unlock()
 
+	target, err := indexPathFor(args.Index)
+	if err != nil {
+		return nil, rag.Stats{}, err
+	}
 	paths, err := safePaths(args.Paths)
 	if err != nil {
 		return nil, rag.Stats{}, err
@@ -139,7 +165,7 @@ func ragIndex(ctx context.Context, _ *mcp.CallToolRequest, args indexArgs) (*mcp
 	if err != nil {
 		return nil, rag.Stats{}, err
 	}
-	idx, err := rag.Build(ctx, indexPath, rag.BuildOptions{
+	idx, err := rag.Build(ctx, target, rag.BuildOptions{
 		Roots:     paths,
 		ChunkSize: args.ChunkSize,
 		Overlap:   args.Overlap,
@@ -150,11 +176,8 @@ func ragIndex(ctx context.Context, _ *mcp.CallToolRequest, args indexArgs) (*mcp
 		return nil, rag.Stats{}, err
 	}
 
-	mu.Lock()
-	current = idx
-	mu.Unlock()
-
-	stats := rag.StatsOf(indexPath, idx)
+	setCurrent(target, idx)
+	stats := rag.StatsOf(target, idx)
 	return jsonContent(stats), stats, nil
 }
 
@@ -163,22 +186,21 @@ func ragStats(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallT
 	if err != nil {
 		return nil, rag.Stats{}, err
 	}
-	stats := rag.StatsOf(indexPath, idx)
+	stats := rag.StatsOf(currentPath(), idx)
 	return jsonContent(stats), stats, nil
 }
 
 func ragReload(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, reloadResult, error) {
-	idx, err := rag.Load(indexPath)
+	path := currentPath()
+	idx, err := rag.Load(path)
 	if err != nil {
 		return nil, reloadResult{}, err
 	}
 	if idx == nil {
-		return nil, reloadResult{}, fmt.Errorf("индекс не найден: %s", indexPath)
+		return nil, reloadResult{}, fmt.Errorf("индекс не найден: %s", path)
 	}
-	mu.Lock()
-	current = idx
-	mu.Unlock()
-	res := reloadResult{Reloaded: true, Stats: rag.StatsOf(indexPath, idx)}
+	setCurrent(path, idx)
+	res := reloadResult{Reloaded: true, Stats: rag.StatsOf(path, idx)}
 	return jsonContent(res), res, nil
 }
 
@@ -189,17 +211,99 @@ func ensureIndex() (*rag.Index, error) {
 	if idx != nil {
 		return idx, nil
 	}
-	idx, err := rag.Load(indexPath)
+	path := currentPath()
+	idx, err := rag.Load(path)
 	if err != nil {
 		return nil, err
 	}
 	if idx == nil {
-		return nil, fmt.Errorf("RAG-индекс не найден: %s; сначала вызови rag_index", indexPath)
+		return nil, fmt.Errorf("RAG-индекс не найден: %s; сначала вызови rag_index", path)
 	}
+	setCurrent(path, idx)
+	return idx, nil
+}
+
+func currentPath() string {
 	mu.Lock()
+	defer mu.Unlock()
+	return activePath
+}
+
+func setCurrent(path string, idx *rag.Index) {
+	mu.Lock()
+	activePath = path
 	current = idx
 	mu.Unlock()
+}
+
+func indexPathFor(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return currentPath(), nil
+	}
+	if filepath.Base(name) != name {
+		return "", fmt.Errorf("имя индекса должно быть без каталогов: %q", name)
+	}
+	if !strings.HasSuffix(strings.ToLower(name), ".json") {
+		name += ".json"
+	}
+	return filepath.Join(filepath.Dir(indexPath), name), nil
+}
+
+func indexFor(name string) (*rag.Index, error) {
+	if strings.TrimSpace(name) == "" {
+		return ensureIndex()
+	}
+	path, err := indexPathFor(name)
+	if err != nil {
+		return nil, err
+	}
+	idx, err := rag.Load(path)
+	if err != nil {
+		return nil, err
+	}
+	if idx == nil {
+		return nil, fmt.Errorf("RAG-индекс не найден: %s", path)
+	}
 	return idx, nil
+}
+
+func ragUse(_ context.Context, _ *mcp.CallToolRequest, args useArgs) (*mcp.CallToolResult, reloadResult, error) {
+	path, err := indexPathFor(args.Index)
+	if err != nil {
+		return nil, reloadResult{}, err
+	}
+	idx, err := rag.Load(path)
+	if err != nil {
+		return nil, reloadResult{}, err
+	}
+	if idx == nil {
+		return nil, reloadResult{}, fmt.Errorf("RAG-индекс не найден: %s", path)
+	}
+	setCurrent(path, idx)
+	res := reloadResult{Reloaded: true, Stats: rag.StatsOf(path, idx)}
+	return jsonContent(res), res, nil
+}
+
+func ragList(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, listResult, error) {
+	dir := filepath.Dir(indexPath)
+	entries, err := os.ReadDir(dir)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, listResult{}, err
+	}
+	res := listResult{Active: currentPath()}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(strings.ToLower(entry.Name()), ".json") {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
+		idx, err := rag.Load(path)
+		if err != nil || idx == nil {
+			continue
+		}
+		res.Indexes = append(res.Indexes, rag.StatsOf(path, idx))
+	}
+	return jsonContent(res), res, nil
 }
 
 func safePaths(paths []string) ([]string, error) {
