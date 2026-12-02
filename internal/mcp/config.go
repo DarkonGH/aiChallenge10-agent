@@ -29,6 +29,7 @@ type ServerConfig struct {
 	Enabled      *bool             `json:"enabled,omitempty"`
 	Allow        []string          `json:"allow,omitempty"`
 	Schedule     []string          `json:"schedule,omitempty"`
+	Lifecycle    string            `json:"lifecycle,omitempty"`
 	Approval     map[string]string `json:"approval,omitempty"`
 	Rules        map[string]Rule   `json:"rules,omitempty"`
 	Descriptions map[string]string `json:"descriptions,omitempty"`
@@ -118,6 +119,13 @@ func Load(path string) (Config, error) {
 		if sc.Command == "" {
 			return Config{}, fmt.Errorf("%s: у сервера %q нет command", path, sc.Name)
 		}
+		sc.Lifecycle = strings.ToLower(strings.TrimSpace(sc.Lifecycle))
+		if sc.Lifecycle == "" {
+			sc.Lifecycle = "on_demand"
+		}
+		if sc.Lifecycle != "on_demand" && sc.Lifecycle != "persistent" {
+			return Config{}, fmt.Errorf("%s: у сервера %q lifecycle=%q; ожидается on_demand или persistent", path, sc.Name, sc.Lifecycle)
+		}
 		for j := range sc.Args {
 			sc.Args[j] = expand(sc.Args[j])
 		}
@@ -163,6 +171,13 @@ func (sc ServerConfig) Schedules(tool string) bool {
 		}
 	}
 	return false
+}
+
+// Persistent сообщает, что соединение с сервером нужно держать открытым
+// между вызовами. Это имеет смысл для локальных серверов с дорогой
+// инициализацией (например, RAG-индекс), но не для внешних.
+func (sc ServerConfig) Persistent() bool {
+	return sc.Lifecycle == "persistent"
 }
 
 // ApprovalFor возвращает политику подтверждения для инструмента.

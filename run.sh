@@ -4,7 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 # Fall back to ~/.env when the caller has not exported the credentials.
-if [ -z "${LLM_BASE_URL:-}" ] || [ -z "${OPENAI_API_KEY:-}" ]; then
+if [ -z "${LLM_BASE_URL:-}" ] || [ -z "${OPENAI_API_KEY:-}" ] ||
+   [ -z "${EMBEDDING_BASE_URL:-}" ] || [ -z "${EMBEDDING_API_KEY:-}" ] ||
+   [ -z "${EMBEDDING_MODEL:-}" ]; then
   if [ -f "$HOME/.env" ]; then
     set -a
     # shellcheck disable=SC1090
@@ -35,6 +37,25 @@ go build -o bin/mcp-cbr ./cmd/mcp-cbr
 go build -o bin/mcp-forex ./cmd/mcp-forex
 go build -o bin/mcp-forex-summary ./cmd/mcp-forex-summary
 go build -o bin/mcp-text ./cmd/mcp-text
+go build -o bin/mcp-rag ./cmd/mcp-rag
 # Defaults live in main.go: -max-prompt-tokens 10000 and -max-tool-chars 4000.
 # Arguments after run.sh override them, e.g. ./run.sh -max-tool-chars 6000.
+# RAG defaults: index lives outside the workdir, root follows -workdir.
+RAG_WORKDIR="${AGENT_WORK_DIR:-$HOME/goagent-work}"
+rag_args=("$@")
+for ((i = 0; i < ${#rag_args[@]}; i++)); do
+  case "${rag_args[i]}" in
+    -workdir)
+      if ((i + 1 < ${#rag_args[@]})); then
+        RAG_WORKDIR="${rag_args[i + 1]}"
+      fi
+      ;;
+    -workdir=*)
+      RAG_WORKDIR="${rag_args[i]#-workdir=}"
+      ;;
+  esac
+done
+export RAG_ROOT="${RAG_ROOT:-$RAG_WORKDIR}"
+export RAG_INDEX="${RAG_INDEX:-${XDG_DATA_HOME:-$HOME/.local/share}/goagent/rag/index.json}"
+
 exec ./goagent "$@"
