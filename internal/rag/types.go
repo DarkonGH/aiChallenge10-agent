@@ -38,8 +38,9 @@ type EmbedderInfo struct {
 
 // Chunking records the split parameters so an index can be rebuilt.
 type Chunking struct {
-	Size    int `json:"size"`
-	Overlap int `json:"overlap"`
+	Size     int    `json:"size"`
+	Overlap  int    `json:"overlap"`
+	Strategy string `json:"strategy,omitempty"`
 }
 
 // Index is the on-disk JSON index.
@@ -78,6 +79,7 @@ type BuildOptions struct {
 	Roots     []string
 	ChunkSize int
 	Overlap   int
+	Strategy  string
 	Embedder  Embedder
 }
 
@@ -86,6 +88,7 @@ type Stats struct {
 	Path      string       `json:"path"`
 	Documents int          `json:"documents"`
 	Chunks    int          `json:"chunks"`
+	Strategy  string       `json:"strategy,omitempty"`
 	Embedder  EmbedderInfo `json:"embedder"`
 	CreatedAt string       `json:"created_at"`
 }

@@ -45,6 +45,7 @@ type indexArgs struct {
 	Paths     []string `json:"paths,omitempty" jsonschema:"файлы или каталоги; пусто — RAG_ROOT"`
 	ChunkSize int      `json:"chunk_size,omitempty" jsonschema:"размер чанка в символах, по умолчанию 1000"`
 	Overlap   int      `json:"overlap,omitempty" jsonschema:"перекрытие чанков, по умолчанию 150"`
+	Strategy  string   `json:"strategy,omitempty" jsonschema:"стратегия chunking: structural (заголовки/разделы) или fixed (по размеру); по умолчанию structural"`
 }
 
 type reloadResult struct {
@@ -142,6 +143,7 @@ func ragIndex(ctx context.Context, _ *mcp.CallToolRequest, args indexArgs) (*mcp
 		Roots:     paths,
 		ChunkSize: args.ChunkSize,
 		Overlap:   args.Overlap,
+		Strategy:  args.Strategy,
 		Embedder:  embedder,
 	})
 	if err != nil {

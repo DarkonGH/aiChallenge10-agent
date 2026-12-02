@@ -28,6 +28,7 @@ func main() {
 	out := flag.String("out", rag.DefaultIndexPath(), "путь к JSON-индексу")
 	chunkSize := flag.Int("chunk-size", 1000, "размер чанка в символах")
 	overlap := flag.Int("overlap", 150, "перекрытие чанков в символах")
+	strategy := flag.String("strategy", "structural", "стратегия chunking: structural или fixed")
 	provider := flag.String("provider", "", "embedding provider: openai или hash")
 	model := flag.String("model", "", "модель эмбеддингов")
 	baseURL := flag.String("base-url", "", "OpenAI-совместимый base URL")
@@ -46,6 +47,7 @@ func main() {
 		Roots:     roots,
 		ChunkSize: *chunkSize,
 		Overlap:   *overlap,
+		Strategy:  *strategy,
 		Embedder:  embedder,
 	})
 	if err != nil {

@@ -23,6 +23,13 @@ func Build(ctx context.Context, out string, opts BuildOptions) (*Index, error) {
 	if overlap >= size {
 		return nil, fmt.Errorf("rag: overlap (%d) должен быть меньше chunk_size (%d)", overlap, size)
 	}
+	strategy := strings.ToLower(strings.TrimSpace(opts.Strategy))
+	if strategy == "" {
+		strategy = "structural"
+	}
+	if strategy != "structural" && strategy != "fixed" {
+		return nil, fmt.Errorf("rag: неизвестная стратегия chunking %q (ожидается structural или fixed)", strategy)
+	}
 	if len(opts.Roots) == 0 {
 		return nil, fmt.Errorf("rag: не заданы файлы или каталоги")
 	}
@@ -66,12 +73,12 @@ func Build(ctx context.Context, out string, opts BuildOptions) (*Index, error) {
 		title := documentTitle(file, source, pages)
 		path := filepath.ToSlash(file)
 		var docChunks []Chunk
-		switch source {
-		case "markdown":
+		switch {
+		case strategy == "structural" && source == "markdown":
 			if len(pages) > 0 {
 				docChunks = ChunkMarkdown(path, docID, pages[0].Text, size, overlap, title)
 			}
-		case "log":
+		case strategy == "structural" && source == "log":
 			if len(pages) > 0 {
 				docChunks = ChunkLog(path, docID, pages[0].Text, size, overlap, title)
 			}
@@ -136,7 +143,7 @@ func Build(ctx context.Context, out string, opts BuildOptions) (*Index, error) {
 		Version:   1,
 		CreatedAt: nowRFC3339(),
 		Embedder:  EmbedderInfo{ID: embedder.ID(), Dim: dim},
-		Chunking:  Chunking{Size: size, Overlap: overlap},
+		Chunking:  Chunking{Size: size, Overlap: overlap, Strategy: strategy},
 		Documents: documents,
 		Chunks:    chunks,
 	}

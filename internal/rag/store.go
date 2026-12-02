@@ -86,7 +86,7 @@ func Save(path string, idx *Index) error {
 
 // StatsOf describes a loaded index.
 func StatsOf(path string, idx *Index) Stats {
-	out := Stats{Path: path}
+	out := Stats{Path: path, Strategy: idx.Chunking.Strategy}
 	if idx == nil {
 		return out
 	}
