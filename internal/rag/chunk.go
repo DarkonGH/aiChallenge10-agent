@@ -134,12 +134,16 @@ func ChunkDocument(doc, docID string, pages []Page, size, overlap int) []Chunk {
 			continue
 		}
 		heading := firstHeading(text)
+		if page.Section != "" {
+			heading = page.Section
+		}
 		for _, piece := range ChunkText(text, size, overlap) {
 			chunks = append(chunks, Chunk{
 				ID:      fmt.Sprintf("%s:%04d", docID, ordinal),
 				Doc:     doc,
 				Page:    page.Number,
 				Heading: heading,
+				Section: heading,
 				Ordinal: ordinal,
 				Text:    piece,
 			})

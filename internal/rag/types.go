@@ -6,6 +6,8 @@ import "time"
 // Document describes one indexed source file.
 type Document struct {
 	Path   string `json:"path"`
+	Title  string `json:"title,omitempty"`
+	Source string `json:"source,omitempty"`
 	SHA256 string `json:"sha256"`
 	Pages  int    `json:"pages"`
 	Chunks int    `json:"chunks"`
@@ -15,6 +17,9 @@ type Document struct {
 type Chunk struct {
 	ID      string    `json:"id"`
 	Doc     string    `json:"doc"`
+	Source  string    `json:"source,omitempty"`
+	Title   string    `json:"title,omitempty"`
+	Section string    `json:"section,omitempty"`
 	Page    int       `json:"page,omitempty"`
 	Heading string    `json:"heading,omitempty"`
 	Ordinal int       `json:"ordinal"`
@@ -48,6 +53,9 @@ type Index struct {
 type Hit struct {
 	Score   float64 `json:"score"`
 	Doc     string  `json:"doc"`
+	Source  string  `json:"source,omitempty"`
+	Title   string  `json:"title,omitempty"`
+	Section string  `json:"section,omitempty"`
 	Page    int     `json:"page,omitempty"`
 	Heading string  `json:"heading,omitempty"`
 	ChunkID string  `json:"chunk_id"`
@@ -56,8 +64,9 @@ type Hit struct {
 
 // Page is extracted text from one PDF page or one text file.
 type Page struct {
-	Number int
-	Text   string
+	Number  int
+	Text    string
+	Section string
 }
 
 // BuildOptions controls indexing.

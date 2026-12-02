@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Build extracts, chunks and embeds all files, then saves the JSON index.
@@ -61,12 +62,24 @@ func Build(ctx context.Context, out string, opts BuildOptions) (*Index, error) {
 		}
 		sum := sha256.Sum256(data)
 		docID := hex.EncodeToString(sum[:])[:16]
+		source := sourceOf(file)
+		title := documentTitle(file, source, pages)
 		docChunks := ChunkDocument(filepath.ToSlash(file), docID, pages, size, overlap)
 		if len(docChunks) == 0 {
 			continue
 		}
+		for i := range docChunks {
+			docChunks[i].Source = source
+			docChunks[i].Title = title
+			docChunks[i].Section = docChunks[i].Heading
+			if docChunks[i].Section == "" {
+				docChunks[i].Section = title
+			}
+		}
 		documents = append(documents, Document{
 			Path:   filepath.ToSlash(file),
+			Title:  title,
+			Source: source,
 			SHA256: hex.EncodeToString(sum[:]),
 			Pages:  len(pages),
 			Chunks: len(docChunks),
@@ -113,4 +126,64 @@ func Build(ctx context.Context, out string, opts BuildOptions) (*Index, error) {
 		return nil, err
 	}
 	return idx, nil
+}
+
+// sourceOf returns a coarse origin type for a chunk's file.
+func sourceOf(path string) string {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".pdf":
+		return "pdf"
+	case ".md", ".markdown":
+		return "markdown"
+	case ".go", ".py", ".js", ".jsx", ".ts", ".tsx", ".c", ".h", ".cpp",
+		".rs", ".java", ".rb", ".sh", ".bash":
+		return "code"
+	default:
+		return "text"
+	}
+}
+
+// documentTitle prefers an explicit heading or PDF title line and falls back
+// to the file name. It is stored once per document and copied into chunks.
+func documentTitle(path, source string, pages []Page) string {
+	base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	if source == "markdown" || source == "pdf" {
+		for _, page := range pages {
+			for _, line := range strings.Split(page.Text, "\n") {
+				line = strings.TrimSpace(line)
+				if line == "" {
+					continue
+				}
+				if strings.HasPrefix(line, "#") {
+					return strings.TrimSpace(strings.TrimLeft(line, "#"))
+				}
+				if source == "pdf" && len([]rune(line)) <= 200 {
+					return line
+				}
+			}
+		}
+	}
+	return base
+}
+
+// pageSection returns a readable section label for a PDF page. PDFs rarely
+// have Markdown headings, so the first non-empty line is the best available
+// anchor; the document title is the fallback.
+func pageSection(pages []Page, number int, fallback string) string {
+	for _, page := range pages {
+		if page.Number != number {
+			continue
+		}
+		for _, line := range strings.Split(page.Text, "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+			if len([]rune(line)) > 120 {
+				break
+			}
+			return line
+		}
+	}
+	return fallback
 }

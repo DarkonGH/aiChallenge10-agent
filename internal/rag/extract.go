@@ -66,6 +66,15 @@ func extractPDF(path string) ([]Page, error) {
 	if len(pages) == 0 {
 		return nil, fmt.Errorf("%s: PDF не содержит текста (возможно, скан; нужен OCR)", path)
 	}
+	if sections, err := pdfSections(path); err == nil {
+		last := ""
+		for i := range pages {
+			if section := sections[pages[i].Number]; section != "" {
+				last = section
+			}
+			pages[i].Section = last
+		}
+	}
 	return pages, nil
 }
 
