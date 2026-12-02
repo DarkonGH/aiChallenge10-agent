@@ -34,6 +34,10 @@ type Server struct {
 	cmd    *exec.Cmd
 	stderr *lockedBuffer
 	mu     sync.Mutex
+	// persistent держит stdio-сессию открытой между вызовами. Включается
+	// через lifecycle=persistent для локальных серверов с дорогой
+	// инициализацией; по умолчанию соединение живёт только на время вызова.
+	persistent bool
 	// callMu сериализует вызовы к одному серверу: сессия открывается перед
 	// вызовом и закрывается сразу после, поэтому два параллельных вызова не
 	// должны делить одно соединение и закрывать его друг у друга.
@@ -143,9 +147,11 @@ func Start(ctx context.Context, cfg Config) (*Manager, error) {
 				st.Names = append(st.Names, tool.Name)
 			}
 			// Стартовое соединение нужно только для tools/list: схемы уже
-			// сохранены в srv.Tools. Держать stdio-процесс часами незачем —
-			// сессия откроется заново при первом вызове инструмента.
-			srv.closeSession()
+			// сохранены в srv.Tools. Для on_demand сессия закроется и
+			// откроется заново при первом вызове; persistent остаётся жить.
+			if !srv.persistent {
+				srv.closeSession()
+			}
 			outcomes[i] = outcome{srv: srv, st: st}
 		}(i, sc)
 	}
@@ -212,7 +218,7 @@ func startServer(ctx context.Context, sc ServerConfig) (*Server, error) {
 	for _, name := range sc.Allow {
 		allowed[name] = true
 	}
-	srv := &Server{Name: sc.Name, Config: sc, Session: session, cmd: cmd, stderr: stderr}
+	srv := &Server{Name: sc.Name, Config: sc, Session: session, cmd: cmd, stderr: stderr, persistent: sc.Persistent()}
 	for _, tool := range toolsList {
 		if len(allowed) > 0 && !allowed[tool.Name] {
 			continue
@@ -372,7 +378,9 @@ func (m *Manager) call(ctx context.Context, server, tool string, raw json.RawMes
 	if err := m.ensureSession(ctx, srv); err != nil {
 		return "", err
 	}
-	defer srv.closeSession()
+	if !srv.persistent {
+		defer srv.closeSession()
+	}
 
 	text, err := m.callSession(ctx, srv, tool, args, useGuard)
 	if err == nil {
