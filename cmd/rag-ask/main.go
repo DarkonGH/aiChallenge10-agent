@@ -25,10 +25,10 @@ func main() {
 	indexPath := flag.String("index", rag.DefaultIndexPath(), "путь к JSON-индексу")
 	question := flag.String("question", "", "вопрос по проиндексированным документам")
 	mode := flag.String("mode", "vector", "режим поиска: vector или filter")
-	topK := flag.Int("top-k", 5, "сколько чанков передать в контекст (алиас top-k-after)")
+	topK := flag.Int("top-k", rag.DefaultTopKAfter, "сколько чанков передать в контекст (алиас top-k-after)")
 	topKAfter := flag.Int("top-k-after", 0, "сколько чанков оставить после фильтра")
-	topKBefore := flag.Int("top-k-before", 20, "сколько кандидатов взять до фильтра")
-	minScore := flag.Float64("min-score", 0.62, "порог similarity для mode=filter")
+	topKBefore := flag.Int("top-k-before", rag.DefaultTopKBefore, "сколько кандидатов взять до фильтра")
+	minScore := flag.Float64("min-score", rag.DefaultMinScore, "порог similarity для mode=filter")
 	model := flag.String("model", os.Getenv("LLM_MODEL"), "модель для ответа")
 	flag.Parse()
 

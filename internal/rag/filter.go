@@ -2,6 +2,15 @@ package rag
 
 import "context"
 
+const (
+	// DefaultMinScore is the calibrated cosine cutoff for the relevance filter.
+	DefaultMinScore = 0.63
+	// DefaultTopKBefore is how many vector candidates the filter sees.
+	DefaultTopKBefore = 50
+	// DefaultTopKAfter is how many chunks survive into the LLM context.
+	DefaultTopKAfter = 5
+)
+
 // Filter drops chunks whose similarity is below minScore.
 //
 // It is a relevance filter, not a reranker: the order of the remaining chunks
@@ -36,7 +45,7 @@ type FilterStats struct {
 // the result to topAfter chunks.
 func SearchFiltered(ctx context.Context, idx *Index, query string, topBefore, topAfter int, minScore float64) ([]Hit, FilterStats, error) {
 	if topBefore <= 0 {
-		topBefore = 20
+		topBefore = DefaultTopKBefore
 	}
 	if topAfter <= 0 {
 		topAfter = 5

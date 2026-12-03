@@ -64,7 +64,7 @@ func main() {
 	structuralPath := flag.String("structural", indexPath("accumul-structural.json"), "structural-индекс")
 	fixedPath := flag.String("fixed", indexPath("accumul-fixed.json"), "fixed-индекс")
 	topK := flag.Int("top-k", 5, "сколько чанков оставить в контексте")
-	topBefore := flag.Int("top-k-before", 20, "сколько кандидатов брать до фильтра")
+	topBefore := flag.Int("top-k-before", rag.DefaultTopKBefore, "сколько кандидатов брать до фильтра")
 	minScores := flag.String("min-scores", "0.45,0.50,0.55,0.60", "пороги similarity через запятую")
 	outPath := flag.String("out", "/tmp/rag-filter-bench.json", "куда сохранить JSON-отчёт")
 	details := flag.Bool("details", false, "печатать метрики по каждому вопросу")
@@ -82,7 +82,7 @@ func main() {
 		*topK = 5
 	}
 	if *topBefore <= 0 {
-		*topBefore = 20
+		*topBefore = rag.DefaultTopKBefore
 	}
 	if *topBefore < *topK {
 		*topBefore = *topK

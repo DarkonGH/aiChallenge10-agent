@@ -29,15 +29,23 @@ var (
 	activePath = indexPath
 
 	indexMu sync.Mutex
+
+	cfgMu        sync.RWMutex
+	searchConfig = ragConfigState{
+		Mode:       "vector",
+		MinScore:   rag.DefaultMinScore,
+		TopKBefore: rag.DefaultTopKBefore,
+		TopKAfter:  rag.DefaultTopKAfter,
+	}
 )
 
 type searchArgs struct {
 	Query      string  `json:"query" jsonschema:"поисковый запрос"`
 	Mode       string  `json:"mode,omitempty" jsonschema:"режим: vector или filter; по умолчанию vector"`
 	TopK       int     `json:"top_k,omitempty" jsonschema:"сколько фрагментов вернуть, по умолчанию 3"`
-	TopKBefore int     `json:"top_k_before,omitempty" jsonschema:"сколько кандидатов взять до фильтра, по умолчанию 20"`
+	TopKBefore int     `json:"top_k_before,omitempty" jsonschema:"сколько кандидатов взять до фильтра, по умолчанию 50"`
 	TopKAfter  int     `json:"top_k_after,omitempty" jsonschema:"сколько фрагментов оставить после фильтра"`
-	MinScore   float64 `json:"min_score,omitempty" jsonschema:"порог similarity для mode=filter, по умолчанию 0.62"`
+	MinScore   float64 `json:"min_score,omitempty" jsonschema:"порог similarity для mode=filter, по умолчанию 0.63"`
 	Index      string  `json:"index,omitempty" jsonschema:"имя индекса в каталоге RAG_INDEX; пусто — активный"`
 }
 
@@ -46,6 +54,23 @@ type searchResult struct {
 	Count    int              `json:"count"`
 	Hits     []rag.Hit        `json:"hits"`
 	Pipeline *rag.FilterStats `json:"pipeline,omitempty"`
+}
+
+// ragConfigState is the server-wide default for rag_search. Per-call arguments
+// still win; this is what the user changes with rag_config.
+type ragConfigState struct {
+	Mode       string  `json:"mode"`
+	MinScore   float64 `json:"min_score"`
+	TopKBefore int     `json:"top_k_before"`
+	TopKAfter  int     `json:"top_k_after"`
+}
+
+type configArgs struct {
+	Mode       string  `json:"mode,omitempty" jsonschema:"режим по умолчанию: vector или filter"`
+	MinScore   float64 `json:"min_score,omitempty" jsonschema:"порог similarity по умолчанию"`
+	TopKBefore int     `json:"top_k_before,omitempty" jsonschema:"сколько кандидатов брать до фильтра"`
+	TopKAfter  int     `json:"top_k_after,omitempty" jsonschema:"сколько чанков оставлять после фильтра"`
+	Reset      bool    `json:"reset,omitempty" jsonschema:"сбросить настройки к значениям по умолчанию"`
 }
 
 type indexArgs struct {
@@ -87,10 +112,17 @@ func main() {
 		Name: "rag_search",
 		Description: "Ищет по локальному смысловому индексу RAG. " +
 			"Возвращает top-k фрагментов с источником, страницей и заголовком. " +
-			"mode=vector — обычный векторный поиск; mode=filter — top-20 кандидатов, " +
+			"mode=vector — обычный векторный поиск; mode=filter — top-50 кандидатов, " +
 			"отсечение по min_score и top_k_after. " +
 			"Используй, когда нужен ответ по проиндексированным документам.",
 	}, ragSearch)
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "rag_config",
+		Description: "Показывает или меняет настройки RAG-поиска: mode, min_score, " +
+			"top_k_before, top_k_after. Без аргументов возвращает текущие значения; " +
+			"reset=true сбрасывает к умолчаниям.",
+	}, ragConfig)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "rag_index",
@@ -129,20 +161,28 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 	if err != nil {
 		return nil, searchResult{}, err
 	}
+	cfg := getSearchConfig()
 	mode := strings.ToLower(strings.TrimSpace(args.Mode))
 	if mode == "" {
-		mode = "vector"
+		mode = cfg.Mode
 	}
 	after := args.TopKAfter
 	if after <= 0 {
 		after = args.TopK
 	}
-	if after <= 0 {
-		after = 3
-	}
 	before := args.TopKBefore
-	if before <= 0 {
-		before = 20
+	if mode == "filter" {
+		if after <= 0 {
+			after = cfg.TopKAfter
+		}
+		if before <= 0 {
+			before = cfg.TopKBefore
+		}
+	} else {
+		if after <= 0 {
+			after = 3
+		}
+		before = after
 	}
 
 	var hits []rag.Hit
@@ -161,7 +201,7 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 	case "filter":
 		minScore := args.MinScore
 		if minScore <= 0 {
-			minScore = 0.62
+			minScore = cfg.MinScore
 		}
 		hits, stats, err = rag.SearchFiltered(ctx, idx, args.Query, before, after, minScore)
 	default:
@@ -172,6 +212,65 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 	}
 	res := searchResult{Query: args.Query, Count: len(hits), Hits: trimHits(hits, 600), Pipeline: &stats}
 	return jsonContent(res), res, nil
+}
+
+func getSearchConfig() ragConfigState {
+	cfgMu.RLock()
+	defer cfgMu.RUnlock()
+	return searchConfig
+}
+
+func setSearchConfig(cfg ragConfigState) {
+	cfgMu.Lock()
+	searchConfig = cfg
+	cfgMu.Unlock()
+}
+
+func ragConfig(_ context.Context, _ *mcp.CallToolRequest, args configArgs) (*mcp.CallToolResult, ragConfigState, error) {
+	cfg := getSearchConfig()
+	if args.Reset {
+		cfg = ragConfigState{
+			Mode:       "vector",
+			MinScore:   rag.DefaultMinScore,
+			TopKBefore: rag.DefaultTopKBefore,
+			TopKAfter:  rag.DefaultTopKAfter,
+		}
+	}
+	if mode := strings.ToLower(strings.TrimSpace(args.Mode)); mode != "" {
+		cfg.Mode = mode
+	}
+	if args.MinScore > 0 {
+		cfg.MinScore = args.MinScore
+	}
+	if args.TopKBefore > 0 {
+		cfg.TopKBefore = args.TopKBefore
+	}
+	if args.TopKAfter > 0 {
+		cfg.TopKAfter = args.TopKAfter
+	}
+	if err := cfg.validate(); err != nil {
+		return nil, ragConfigState{}, err
+	}
+	setSearchConfig(cfg)
+	return jsonContent(cfg), cfg, nil
+}
+
+func (c ragConfigState) validate() error {
+	switch c.Mode {
+	case "vector", "filter":
+	default:
+		return fmt.Errorf("rag_config: mode должен быть vector или filter, получено %q", c.Mode)
+	}
+	if c.MinScore <= 0 || c.MinScore > 1 {
+		return fmt.Errorf("rag_config: min_score должен быть в (0, 1], получено %v", c.MinScore)
+	}
+	if c.TopKBefore <= 0 || c.TopKBefore > 50 {
+		return fmt.Errorf("rag_config: top_k_before должен быть в [1, 50], получено %d", c.TopKBefore)
+	}
+	if c.TopKAfter <= 0 || c.TopKAfter > c.TopKBefore {
+		return fmt.Errorf("rag_config: top_k_after должен быть в [1, top_k_before], получено %d при before=%d", c.TopKAfter, c.TopKBefore)
+	}
+	return nil
 }
 
 // trimHits keeps RAG output inside the agent's prompt budget: full 1000-char

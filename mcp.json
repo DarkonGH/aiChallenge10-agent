@@ -184,6 +184,7 @@
       ],
       "allow": [
         "rag_search",
+        "rag_config",
         "rag_index",
         "rag_stats",
         "rag_reload",
@@ -192,6 +193,7 @@
       ],
       "approval": {
         "rag_search": "allow",
+        "rag_config": "allow",
         "rag_index": "ask",
         "rag_stats": "allow",
         "rag_reload": "allow",
@@ -199,7 +201,8 @@
         "rag_list": "allow"
       },
       "descriptions": {
-        "rag_search": "Семантический поиск по проиндексированным документам. Возвращает чанки с путём, страницей и заголовком.",
+        "rag_search": "Семантический поиск по проиндексированным документам. Режимы vector/filter, параметры min_score, top_k_before, top_k_after.",
+        "rag_config": "Показать или изменить настройки RAG-поиска: mode, min_score, top_k_before, top_k_after; reset=true — сброс.",
         "rag_index": "Индексирует указанные файлы или каталоги: извлекает текст, режет на чанки, считает эмбеддинги и сохраняет JSON-индекс.",
         "rag_stats": "Показывает размер и состояние RAG-индекса.",
         "rag_reload": "Перечитывает JSON-индекс с диска без перезапуска агента.",
