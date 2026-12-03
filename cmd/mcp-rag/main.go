@@ -32,15 +32,20 @@ var (
 )
 
 type searchArgs struct {
-	Query string `json:"query" jsonschema:"поисковый запрос"`
-	TopK  int    `json:"top_k,omitempty" jsonschema:"сколько фрагментов вернуть, по умолчанию 3"`
-	Index string `json:"index,omitempty" jsonschema:"имя индекса в каталоге RAG_INDEX; пусто — активный"`
+	Query      string  `json:"query" jsonschema:"поисковый запрос"`
+	Mode       string  `json:"mode,omitempty" jsonschema:"режим: vector или filter; по умолчанию vector"`
+	TopK       int     `json:"top_k,omitempty" jsonschema:"сколько фрагментов вернуть, по умолчанию 3"`
+	TopKBefore int     `json:"top_k_before,omitempty" jsonschema:"сколько кандидатов взять до фильтра, по умолчанию 20"`
+	TopKAfter  int     `json:"top_k_after,omitempty" jsonschema:"сколько фрагментов оставить после фильтра"`
+	MinScore   float64 `json:"min_score,omitempty" jsonschema:"порог similarity для mode=filter, по умолчанию 0.62"`
+	Index      string  `json:"index,omitempty" jsonschema:"имя индекса в каталоге RAG_INDEX; пусто — активный"`
 }
 
 type searchResult struct {
-	Query string    `json:"query"`
-	Count int       `json:"count"`
-	Hits  []rag.Hit `json:"hits"`
+	Query    string           `json:"query"`
+	Count    int              `json:"count"`
+	Hits     []rag.Hit        `json:"hits"`
+	Pipeline *rag.FilterStats `json:"pipeline,omitempty"`
 }
 
 type indexArgs struct {
@@ -82,6 +87,8 @@ func main() {
 		Name: "rag_search",
 		Description: "Ищет по локальному смысловому индексу RAG. " +
 			"Возвращает top-k фрагментов с источником, страницей и заголовком. " +
+			"mode=vector — обычный векторный поиск; mode=filter — top-20 кандидатов, " +
+			"отсечение по min_score и top_k_after. " +
 			"Используй, когда нужен ответ по проиндексированным документам.",
 	}, ragSearch)
 
@@ -122,15 +129,49 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 	if err != nil {
 		return nil, searchResult{}, err
 	}
-	if args.TopK <= 0 {
-		args.TopK = 3
+	mode := strings.ToLower(strings.TrimSpace(args.Mode))
+	if mode == "" {
+		mode = "vector"
 	}
-	hits, err := rag.Search(ctx, idx, args.Query, args.TopK)
+	after := args.TopKAfter
+	if after <= 0 {
+		after = args.TopK
+	}
+	if after <= 0 {
+		after = 3
+	}
+	before := args.TopKBefore
+	if before <= 0 {
+		before = 20
+	}
+
+	var hits []rag.Hit
+	var stats rag.FilterStats
+	switch mode {
+	case "vector":
+		hits, err = rag.Search(ctx, idx, args.Query, after)
+		stats = rag.FilterStats{
+			Mode:       "vector",
+			TopKBefore: after,
+			TopKAfter:  after,
+			Candidates: len(hits),
+			Kept:       len(hits),
+			Returned:   len(hits),
+		}
+	case "filter":
+		minScore := args.MinScore
+		if minScore <= 0 {
+			minScore = 0.62
+		}
+		hits, stats, err = rag.SearchFiltered(ctx, idx, args.Query, before, after, minScore)
+	default:
+		return nil, searchResult{}, fmt.Errorf("rag_search: неизвестный режим %q (vector или filter)", args.Mode)
+	}
 	if err != nil {
 		return nil, searchResult{}, err
 	}
-	hits = trimHits(hits, 600)
-	return jsonContent(searchResult{Query: args.Query, Count: len(hits), Hits: hits}), searchResult{Query: args.Query, Count: len(hits), Hits: hits}, nil
+	res := searchResult{Query: args.Query, Count: len(hits), Hits: trimHits(hits, 600), Pipeline: &stats}
+	return jsonContent(res), res, nil
 }
 
 // trimHits keeps RAG output inside the agent's prompt budget: full 1000-char

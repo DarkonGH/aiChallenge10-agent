@@ -24,6 +24,23 @@ type Answer struct {
 
 // AnswerQuestion ищет релевантные чанки, добавляет их к вопросу и вызывает LLM.
 func (a *Answerer) AnswerQuestion(ctx context.Context, idx *Index, question string) (*Answer, error) {
+	if a == nil {
+		return nil, fmt.Errorf("rag: LLM-клиент не настроен")
+	}
+	topK := a.TopK
+	if topK <= 0 {
+		topK = 5
+	}
+	hits, err := Search(ctx, idx, question, topK)
+	if err != nil {
+		return nil, err
+	}
+	return a.AnswerHits(ctx, question, hits)
+}
+
+// AnswerHits вызывает LLM для уже найденных чанков. Это позволяет отделить
+// retrieval (vector, filter, hybrid) от генерации ответа.
+func (a *Answerer) AnswerHits(ctx context.Context, question string, hits []Hit) (*Answer, error) {
 	if a == nil || a.Client == nil {
 		return nil, fmt.Errorf("rag: LLM-клиент не настроен")
 	}
@@ -33,14 +50,6 @@ func (a *Answerer) AnswerQuestion(ctx context.Context, idx *Index, question stri
 	question = strings.TrimSpace(question)
 	if question == "" {
 		return nil, fmt.Errorf("rag: пустой вопрос")
-	}
-	topK := a.TopK
-	if topK <= 0 {
-		topK = 5
-	}
-	hits, err := Search(ctx, idx, question, topK)
-	if err != nil {
-		return nil, err
 	}
 	if len(hits) == 0 {
 		return nil, fmt.Errorf("rag: не найдено релевантных чанков")
