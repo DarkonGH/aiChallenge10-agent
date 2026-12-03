@@ -11,6 +11,10 @@ RAG — отдельный слой рядом с лексическим `text.s
 запрос    → эмбеддинг → cosine → top-k → чанки с источниками
 ```
 
+Поиск может работать в четырёх режимах: `vector`, `filter`, `lexical`,
+`hybrid`. Фильтр отсекает нерелевантные чанки по порогу, лексический поиск
+добавляет BM25, hybrid объединяет vector и BM25 через RRF.
+
 Чанкинг, извлечение и эмбеддинги делает Go-код, а не модель. Модель только
 запускает индексацию или поиск через MCP-инструменты.
 
@@ -25,9 +29,16 @@ internal/rag/
   store.go      атомарное сохранение JSON
   index.go      сборка индекса
   search.go     cosine и top-k
+  filter.go     порог similarity и top-k после фильтра
+  lexical.go    BM25 по тексту чанков
+  fusion.go     RRF-объединение vector + lexical
+  hybrid.go     hybrid-поиск
 
-cmd/rag-index/  CLI для индексации
-cmd/mcp-rag/    MCP-сервер rag_index/rag_search/rag_stats/rag_reload
+cmd/rag-index/    CLI для индексации
+cmd/rag-ask/      CLI: поиск + ответ LLM
+cmd/rag-bench/    сравнение vector/filter/hybrid на 10 вопросах
+cmd/rag-lex-bench/ сравнение vector/lexical/hybrid на точных токенах
+cmd/mcp-rag/      MCP-сервер rag_*
 ```
 
 ## Индексация
@@ -120,10 +131,12 @@ EMBEDDING_MODEL=nomic-embed-text
 | Инструмент | Что делает |
 |---|---|
 | `rag_index` | индексирует файлы/каталоги и сохраняет JSON |
-| `rag_search` | ищет top-k чанков; режимы `vector` и `filter` |
+| `rag_search` | ищет top-k чанков; режимы `vector`, `filter`, `lexical`, `hybrid` |
 | `rag_config` | показывает/меняет `mode`, `min_score`, `top_k_before`, `top_k_after` |
 | `rag_stats` | показывает документы, чанки, модель и путь индекса |
 | `rag_reload` | перечитывает индекс с диска |
+| `rag_use` | переключает активный индекс |
+| `rag_list` | показывает доступные индексы |
 
 Пример конфигурации:
 
@@ -135,7 +148,10 @@ EMBEDDING_MODEL=nomic-embed-text
   "required": false,
   "env": {"RAG_INDEX": "${RAG_INDEX}", "RAG_ROOT": "${RAG_ROOT}"},
   "schedule": ["rag_search"],
-  "allow": ["rag_index", "rag_search", "rag_stats", "rag_reload"]
+  "allow": [
+    "rag_index", "rag_search", "rag_stats", "rag_reload",
+    "rag_use", "rag_list", "rag_config"
+  ]
 }
 ```
 
@@ -203,6 +219,136 @@ go run ./cmd/rag-ask \
 отсекает только нерелевантные чанки; если нужного факта нет в top-50,
 фильтр его не добавит — для этого нужен rewrite или другой запрос.
 
+## Лексический поиск и hybrid
+
+Векторный поиск хорошо находит смысл, но может промахнуться на точном
+токене: имени функции, коде ошибки, версии зависимости. Рядом с ним
+работает BM25 по тем же чанкам, а результаты объединяются через RRF.
+
+### BM25
+
+```text
+score(D, Q) = Σ idf(q) * tf(q,D) * (k1 + 1) /
+              (tf(q,D) + k1 * (1 - b + b * |D| / avgdl))
+```
+
+```text
+k1 = 1.2
+b  = 0.75
+idf = ln(1 + (N - df + 0.5) / (df + 0.5))
+```
+
+Токенизатор:
+
+- lower-case и `ё → е`;
+- Unicode-буквы и цифры;
+- `_` внутри идентификатора сохраняется: `rag_search`, `RAG_INDEX`;
+- точка между цифрами сохраняется: `1.25.0`, `v1.32.0`;
+- остальная пунктуация делит токены.
+
+Для каждого чанка индексируется не только `text`, но и `file`, `section`,
+`heading` — это помогает вопросам «где определена функция».
+
+### RRF
+
+Результаты vector top-50 и BM25 top-50 объединяются по рангам:
+
+```text
+score(d) = Σ 1 / (k + rank_i(d))
+k = 60
+```
+
+RRF не требует нормализации cosine и BM25 к одной шкале. Чанк, найденный
+обоими поисками, получает сумму вкладов и поднимается выше. По умолчанию
+веса равные; `FuseWeighted` позволяет менять вклад vector/lexical.
+
+### Режимы `rag_search`
+
+| `mode` | Что делает | `min_score` |
+|---|---|---|
+| `vector` | cosine top-k | не используется |
+| `filter` | cosine top-50 → отсечение по порогу → top-5 | используется |
+| `lexical` | только BM25 | не используется |
+| `hybrid` | vector top-50 + BM25 top-50 → RRF → top-5 | не используется |
+
+`hybrid` не смешивается с порогом cosine: RRF-скор имеет другую шкалу.
+Если нужен и фильтр, и лексика, это отдельный режим `hybrid+filter`,
+который появится позже.
+
+### Индекс кода
+
+Для точных токенов нужен индекс по исходникам, а не по PDF:
+
+```bash
+go run ./cmd/rag-index \
+  -root internal/rag -root cmd/mcp-rag -root cmd/rag-ask -root cmd/rag-bench \
+  -root RAG.md -root MCP.md -root go.mod \
+  -strategy fixed -chunk-size 900 -overlap 120 \
+  -out ~/.local/share/goagent/rag/code-hybrid.json
+```
+
+`go.mod` индексируется как обычный текст: `.mod` добавлен в поддерживаемые
+расширения.
+
+### Результат на точных вопросах
+
+10 вопросов: `rag_stats`, `vector_score`, `lexical_score`, `rag_reload`,
+`rag_config`, `rag_list`, `logDateRE`, `sameSection`, `v1.8.0`,
+точный текст ошибки про overlap.
+
+| режим | hit@5 | MRR |
+|---|---:|---:|
+| vector | 6/10 | 0.312 |
+| lexical | 9/10 | 0.708 |
+| hybrid | **10/10** | **0.950** |
+
+Вектор промахивается на `vector_score`, `lexical_score`, `logDateRE`,
+`sameSection`; hybrid находит все 10, потому что добавляет точное
+совпадение токена.
+
+### Регрессия на PDF-вопросах
+
+Те же 10 вопросов дня 22, `top_k_before=50`, `top_k_after=5`:
+
+| индекс | режим | hit@5 | loose@5 | junk@5 |
+|---|---|---:|---:|---:|
+| structural | vector | 7/10 | 9/10 | 14 |
+| structural | hybrid | 7/10 | 7/10 | 13 |
+| structural | filter 0.63 | 7/10 | 9/10 | 11 |
+| fixed | vector | 7/10 | 7/10 | 15 |
+| fixed | hybrid | 7/10 | 7/10 | 12 |
+| fixed | filter 0.63 | 7/10 | 7/10 | 11 |
+
+Hybrid исправляет Q1 на обоих индексах: в top-5 попадает чанк со списком
+трёх типов. Но на structural он теряет Q6 и Q8: лексические совпадения
+вытесняют семантические чанки. Поэтому hybrid — не замена фильтру, а
+другой инструмент; итоговый режим нужно выбирать по типу вопроса.
+
+Примеры:
+
+```bash
+go run ./cmd/rag-ask \
+  -index "$HOME/.local/share/goagent/rag/code-hybrid.json" \
+  -question "Что показывает rag_stats?" \
+  -mode hybrid -top-k-before 50 -top-k-after 5
+```
+
+```json
+{"query":"Что показывает rag_stats?","mode":"hybrid","top_k_before":50,"top_k_after":5}
+```
+
+Проверка на точных токенах:
+
+```bash
+go run ./cmd/rag-lex-bench -details
+```
+
+Регрессия на PDF:
+
+```bash
+go run ./cmd/rag-bench -details
+```
+
 ## Ограничения
 
 - PDF без текстового слоя не индексируется без OCR.
@@ -210,7 +356,12 @@ go run ./cmd/rag-ask \
   позже можно заменить `Store` на SQLite/FAISS.
 - Эмбеддинги отправляют текст документа во внешний API; для закрытых
   документов используйте локальный Ollama.
-- Гибридный поиск (`rag_search` + `text.search` через RRF) — следующий шаг.
+- BM25 не делает стемминг: «стратегии» и «стратегия» — разные токены.
+  Для русского это иногда мешает; векторный поиск в таких случаях
+  компенсирует лексику.
+- Hybrid с равными весами может вытеснять семантические чанки точными
+  совпадениями. Веса `FuseWeighted` пока не калибровались на большом
+  наборе; текущий вариант — осознанно простой baseline.
 
 ## Стратегии chunking
 

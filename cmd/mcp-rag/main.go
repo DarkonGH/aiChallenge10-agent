@@ -41,19 +41,19 @@ var (
 
 type searchArgs struct {
 	Query      string  `json:"query" jsonschema:"поисковый запрос"`
-	Mode       string  `json:"mode,omitempty" jsonschema:"режим: vector или filter; по умолчанию vector"`
+	Mode       string  `json:"mode,omitempty" jsonschema:"режим: vector, filter, lexical или hybrid; по умолчанию vector"`
 	TopK       int     `json:"top_k,omitempty" jsonschema:"сколько фрагментов вернуть, по умолчанию 3"`
-	TopKBefore int     `json:"top_k_before,omitempty" jsonschema:"сколько кандидатов взять до фильтра, по умолчанию 50"`
-	TopKAfter  int     `json:"top_k_after,omitempty" jsonschema:"сколько фрагментов оставить после фильтра"`
+	TopKBefore int     `json:"top_k_before,omitempty" jsonschema:"сколько кандидатов взять до фильтра/слияния, по умолчанию 50"`
+	TopKAfter  int     `json:"top_k_after,omitempty" jsonschema:"сколько фрагментов оставить после фильтра/слияния"`
 	MinScore   float64 `json:"min_score,omitempty" jsonschema:"порог similarity для mode=filter, по умолчанию 0.63"`
 	Index      string  `json:"index,omitempty" jsonschema:"имя индекса в каталоге RAG_INDEX; пусто — активный"`
 }
 
 type searchResult struct {
-	Query    string           `json:"query"`
-	Count    int              `json:"count"`
-	Hits     []rag.Hit        `json:"hits"`
-	Pipeline *rag.FilterStats `json:"pipeline,omitempty"`
+	Query    string    `json:"query"`
+	Count    int       `json:"count"`
+	Hits     []rag.Hit `json:"hits"`
+	Pipeline any       `json:"pipeline,omitempty"`
 }
 
 // ragConfigState is the server-wide default for rag_search. Per-call arguments
@@ -110,17 +110,17 @@ func main() {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "rag_search",
-		Description: "Ищет по локальному смысловому индексу RAG. " +
+		Description: "Ищет по локальному индексу RAG. " +
 			"Возвращает top-k фрагментов с источником, страницей и заголовком. " +
-			"mode=vector — обычный векторный поиск; mode=filter — top-50 кандидатов, " +
-			"отсечение по min_score и top_k_after. " +
+			"mode=vector — векторный поиск; mode=filter — top-50 кандидатов и отсечение по min_score; " +
+			"mode=lexical — BM25 по точным словам; mode=hybrid — vector + BM25 и RRF. " +
 			"Используй, когда нужен ответ по проиндексированным документам.",
 	}, ragSearch)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "rag_config",
-		Description: "Показывает или меняет настройки RAG-поиска: mode, min_score, " +
-			"top_k_before, top_k_after. Без аргументов возвращает текущие значения; " +
+		Description: "Показывает или меняет настройки RAG-поиска: mode (vector/filter/lexical/hybrid), " +
+			"min_score, top_k_before, top_k_after. Без аргументов возвращает текущие значения; " +
 			"reset=true сбрасывает к умолчаниям.",
 	}, ragConfig)
 
@@ -171,22 +171,42 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 		after = args.TopK
 	}
 	before := args.TopKBefore
-	if mode == "filter" {
+	switch mode {
+	case "vector":
+		if after <= 0 {
+			after = 3
+		}
+		before = after
+	case "filter", "hybrid":
 		if after <= 0 {
 			after = cfg.TopKAfter
 		}
 		if before <= 0 {
 			before = cfg.TopKBefore
 		}
-	} else {
+	case "lexical":
 		if after <= 0 {
-			after = 3
+			after = cfg.TopKAfter
 		}
 		before = after
+	default:
+		return nil, searchResult{}, fmt.Errorf("rag_search: неизвестный режим %q (vector, filter, lexical или hybrid)", args.Mode)
+	}
+	if before <= 0 {
+		before = rag.DefaultTopKBefore
+	}
+	if before > 50 {
+		before = 50
+	}
+	if after > before {
+		after = before
+	}
+	if after <= 0 {
+		after = 3
 	}
 
 	var hits []rag.Hit
-	var stats rag.FilterStats
+	var stats any
 	switch mode {
 	case "vector":
 		hits, err = rag.Search(ctx, idx, args.Query, after)
@@ -203,14 +223,22 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 		if minScore <= 0 {
 			minScore = cfg.MinScore
 		}
-		hits, stats, err = rag.SearchFiltered(ctx, idx, args.Query, before, after, minScore)
-	default:
-		return nil, searchResult{}, fmt.Errorf("rag_search: неизвестный режим %q (vector или filter)", args.Mode)
+		var filterStats rag.FilterStats
+		hits, filterStats, err = rag.SearchFiltered(ctx, idx, args.Query, before, after, minScore)
+		stats = filterStats
+	case "lexical":
+		var lexicalStats rag.LexicalStats
+		hits, lexicalStats, err = rag.SearchLexical(ctx, idx, args.Query, after)
+		stats = lexicalStats
+	case "hybrid":
+		var hybridStats rag.HybridStats
+		hits, hybridStats, err = rag.SearchHybrid(ctx, idx, args.Query, before, after)
+		stats = hybridStats
 	}
 	if err != nil {
 		return nil, searchResult{}, err
 	}
-	res := searchResult{Query: args.Query, Count: len(hits), Hits: trimHits(hits, 600), Pipeline: &stats}
+	res := searchResult{Query: args.Query, Count: len(hits), Hits: trimHits(hits, 600), Pipeline: stats}
 	return jsonContent(res), res, nil
 }
 
@@ -257,9 +285,9 @@ func ragConfig(_ context.Context, _ *mcp.CallToolRequest, args configArgs) (*mcp
 
 func (c ragConfigState) validate() error {
 	switch c.Mode {
-	case "vector", "filter":
+	case "vector", "filter", "lexical", "hybrid":
 	default:
-		return fmt.Errorf("rag_config: mode должен быть vector или filter, получено %q", c.Mode)
+		return fmt.Errorf("rag_config: mode должен быть vector, filter, lexical или hybrid, получено %q", c.Mode)
 	}
 	if c.MinScore <= 0 || c.MinScore > 1 {
 		return fmt.Errorf("rag_config: min_score должен быть в (0, 1], получено %v", c.MinScore)

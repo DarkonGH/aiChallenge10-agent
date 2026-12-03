@@ -1,0 +1,72 @@
+[
+  {
+    "id": "L1",
+    "kind": "tool",
+    "question": "Что показывает инструмент rag_stats?",
+    "expected": ["rag_stats"],
+    "source": "cmd/mcp-rag/main.go"
+  },
+  {
+    "id": "L2",
+    "kind": "field",
+    "question": "Что означает vector_score в выдаче?",
+    "expected": ["vector_score"],
+    "source": "internal/rag/types.go"
+  },
+  {
+    "id": "L3",
+    "kind": "field",
+    "question": "Что означает поле lexical_score?",
+    "expected": ["lexical_score"],
+    "source": "internal/rag/types.go"
+  },
+  {
+    "id": "L4",
+    "kind": "tool",
+    "question": "Что делает инструмент rag_reload?",
+    "expected": ["rag_reload"],
+    "source": "cmd/mcp-rag/main.go"
+  },
+  {
+    "id": "L5",
+    "kind": "tool",
+    "question": "Что делает инструмент rag_config?",
+    "expected": ["rag_config"],
+    "source": "cmd/mcp-rag/main.go"
+  },
+  {
+    "id": "L6",
+    "kind": "tool",
+    "question": "Что делает инструмент rag_list?",
+    "expected": ["rag_list"],
+    "source": "cmd/mcp-rag/main.go"
+  },
+  {
+    "id": "L7",
+    "kind": "variable",
+    "question": "Что задаёт переменная logDateRE?",
+    "expected": ["logDateRE"],
+    "source": "internal/rag/chunk.go"
+  },
+  {
+    "id": "L8",
+    "kind": "function",
+    "question": "Что делает sameSection?",
+    "expected": ["sameSection"],
+    "source": "cmd/rag-bench/main.go"
+  },
+  {
+    "id": "L9",
+    "kind": "version",
+    "question": "Какая версия go-sdk указана в go.mod?",
+    "expected": ["v1.8.0"],
+    "source": "go.mod"
+  },
+  {
+    "id": "L10",
+    "kind": "error",
+    "question": "Где встречается ошибка `rag: overlap` про `chunk_size`?",
+    "expected": ["rag: overlap", "chunk_size"],
+    "source": "internal/rag/index.go"
+  }
+]

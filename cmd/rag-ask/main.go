@@ -14,17 +14,17 @@ import (
 )
 
 type askOutput struct {
-	Question string          `json:"question"`
-	Answer   string          `json:"answer"`
-	Sources  []rag.Hit       `json:"sources"`
-	Pipeline rag.FilterStats `json:"pipeline"`
+	Question string    `json:"question"`
+	Answer   string    `json:"answer"`
+	Sources  []rag.Hit `json:"sources"`
+	Pipeline any       `json:"pipeline"`
 }
 
 func main() {
 	log.SetFlags(0)
 	indexPath := flag.String("index", rag.DefaultIndexPath(), "путь к JSON-индексу")
 	question := flag.String("question", "", "вопрос по проиндексированным документам")
-	mode := flag.String("mode", "vector", "режим поиска: vector или filter")
+	mode := flag.String("mode", "vector", "режим поиска: vector, filter, lexical или hybrid")
 	topK := flag.Int("top-k", rag.DefaultTopKAfter, "сколько чанков передать в контекст (алиас top-k-after)")
 	topKAfter := flag.Int("top-k-after", 0, "сколько чанков оставить после фильтра")
 	topKBefore := flag.Int("top-k-before", rag.DefaultTopKBefore, "сколько кандидатов взять до фильтра")
@@ -40,8 +40,10 @@ func main() {
 	}
 
 	modeName := strings.ToLower(strings.TrimSpace(*mode))
-	if modeName != "vector" && modeName != "filter" {
-		log.Fatalf("rag-ask: неизвестный режим %q (vector или filter)", *mode)
+	switch modeName {
+	case "vector", "filter", "lexical", "hybrid":
+	default:
+		log.Fatalf("rag-ask: неизвестный режим %q (vector, filter, lexical или hybrid)", *mode)
 	}
 	after := *topKAfter
 	if after <= 0 {
@@ -65,10 +67,20 @@ func main() {
 
 	ctx := context.Background()
 	var hits []rag.Hit
-	var stats rag.FilterStats
+	var stats any
 	switch modeName {
 	case "filter":
-		hits, stats, err = rag.SearchFiltered(ctx, idx, *question, *topKBefore, after, *minScore)
+		var filterStats rag.FilterStats
+		hits, filterStats, err = rag.SearchFiltered(ctx, idx, *question, *topKBefore, after, *minScore)
+		stats = filterStats
+	case "lexical":
+		var lexicalStats rag.LexicalStats
+		hits, lexicalStats, err = rag.SearchLexical(ctx, idx, *question, after)
+		stats = lexicalStats
+	case "hybrid":
+		var hybridStats rag.HybridStats
+		hits, hybridStats, err = rag.SearchHybrid(ctx, idx, *question, *topKBefore, after)
+		stats = hybridStats
 	default:
 		hits, err = rag.Search(ctx, idx, *question, after)
 		stats = rag.FilterStats{

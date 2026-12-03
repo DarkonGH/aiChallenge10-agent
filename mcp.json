@@ -201,8 +201,8 @@
         "rag_list": "allow"
       },
       "descriptions": {
-        "rag_search": "Семантический поиск по проиндексированным документам. Режимы vector/filter, параметры min_score, top_k_before, top_k_after.",
-        "rag_config": "Показать или изменить настройки RAG-поиска: mode, min_score, top_k_before, top_k_after; reset=true — сброс.",
+        "rag_search": "Поиск по проиндексированным документам. Режимы vector (эмбеддинги), filter (порог similarity), lexical (BM25) и hybrid (vector + BM25 через RRF); параметры min_score, top_k_before, top_k_after.",
+        "rag_config": "Показать или изменить настройки RAG-поиска: mode (vector/filter/lexical/hybrid), min_score, top_k_before, top_k_after; reset=true — сброс.",
         "rag_index": "Индексирует указанные файлы или каталоги: извлекает текст, режет на чанки, считает эмбеддинги и сохраняет JSON-индекс.",
         "rag_stats": "Показывает размер и состояние RAG-индекса.",
         "rag_reload": "Перечитывает JSON-индекс с диска без перезапуска агента.",

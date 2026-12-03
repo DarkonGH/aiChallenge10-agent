@@ -17,7 +17,7 @@ var textExt = map[string]bool{
 	".sh": true, ".bash": true, ".csv": true, ".log": true,
 	".html": true, ".htm": true, ".css": true, ".js": true,
 	".ts": true, ".tsx": true, ".jsx": true, ".toml": true,
-	".ini": true, ".cfg": true, ".pdf": true,
+	".ini": true, ".cfg": true, ".mod": true, ".pdf": true,
 }
 
 var skipDirs = map[string]bool{

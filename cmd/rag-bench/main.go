@@ -135,6 +135,21 @@ func main() {
 			printDetails(vector)
 		}
 
+		hybridHits := make([][]rag.Hit, len(questions))
+		for i, q := range questions {
+			hits, _, err := rag.SearchHybrid(ctx, idx, q.Question, *topBefore, *topK)
+			if err != nil {
+				log.Fatalf("rag-bench: %s Q%d hybrid: %v", spec.name, q.ID, err)
+			}
+			hybridHits[i] = hits
+		}
+		hybrid := evaluate(spec.name, "hybrid", 0, *topBefore, *topK, questions, hybridHits)
+		rep.Variants = append(rep.Variants, hybrid)
+		printVariant(hybrid)
+		if *details {
+			printDetails(hybrid)
+		}
+
 		for _, threshold := range thresholds {
 			filtered := make([][]rag.Hit, len(questions))
 			dropped := 0
