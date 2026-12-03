@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/DarkonGH/aiChallenge10-agent/internal/llm"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/rag"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -46,14 +47,17 @@ type searchArgs struct {
 	TopKBefore int     `json:"top_k_before,omitempty" jsonschema:"сколько кандидатов взять до фильтра/слияния, по умолчанию 50"`
 	TopKAfter  int     `json:"top_k_after,omitempty" jsonschema:"сколько фрагментов оставить после фильтра/слияния"`
 	MinScore   float64 `json:"min_score,omitempty" jsonschema:"порог similarity для mode=filter, по умолчанию 0.63"`
+	Rewrite    bool    `json:"rewrite,omitempty" jsonschema:"переформулировать вопрос в поисковый запрос перед поиском"`
 	Index      string  `json:"index,omitempty" jsonschema:"имя индекса в каталоге RAG_INDEX; пусто — активный"`
 }
 
 type searchResult struct {
-	Query    string    `json:"query"`
-	Count    int       `json:"count"`
-	Hits     []rag.Hit `json:"hits"`
-	Pipeline any       `json:"pipeline,omitempty"`
+	Query         string       `json:"query"`
+	OriginalQuery string       `json:"original_query,omitempty"`
+	Rewrite       *rag.Rewrite `json:"rewrite,omitempty"`
+	Count         int          `json:"count"`
+	Hits          []rag.Hit    `json:"hits"`
+	Pipeline      any          `json:"pipeline,omitempty"`
 }
 
 // ragConfigState is the server-wide default for rag_search. Per-call arguments
@@ -114,6 +118,7 @@ func main() {
 			"Возвращает top-k фрагментов с источником, страницей и заголовком. " +
 			"mode=vector — векторный поиск; mode=filter — top-50 кандидатов и отсечение по min_score; " +
 			"mode=lexical — BM25 по точным словам; mode=hybrid — vector + BM25 и RRF. " +
+			"rewrite=true — сначала переформулировать вопрос в поисковый запрос. " +
 			"Используй, когда нужен ответ по проиндексированным документам.",
 	}, ragSearch)
 
@@ -205,11 +210,27 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 		after = 3
 	}
 
+	effectiveQuery := args.Query
+	var rewrite *rag.Rewrite
+	if args.Rewrite {
+		client := llm.NewChatClient()
+		model := os.Getenv("LLM_MODEL")
+		if !client.Configured() || strings.TrimSpace(model) == "" {
+			return nil, searchResult{}, fmt.Errorf("rag_search: для rewrite нужны LLM_BASE_URL, OPENAI_API_KEY и LLM_MODEL")
+		}
+		res, err := rag.NewRewriter(client, model).Rewrite(ctx, args.Query)
+		if err != nil {
+			return nil, searchResult{}, fmt.Errorf("rag_search: rewrite: %w", err)
+		}
+		effectiveQuery = res.Query
+		rewrite = &res
+	}
+
 	var hits []rag.Hit
 	var stats any
 	switch mode {
 	case "vector":
-		hits, err = rag.Search(ctx, idx, args.Query, after)
+		hits, err = rag.Search(ctx, idx, effectiveQuery, after)
 		stats = rag.FilterStats{
 			Mode:       "vector",
 			TopKBefore: after,
@@ -224,21 +245,30 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 			minScore = cfg.MinScore
 		}
 		var filterStats rag.FilterStats
-		hits, filterStats, err = rag.SearchFiltered(ctx, idx, args.Query, before, after, minScore)
+		hits, filterStats, err = rag.SearchFiltered(ctx, idx, effectiveQuery, before, after, minScore)
 		stats = filterStats
 	case "lexical":
 		var lexicalStats rag.LexicalStats
-		hits, lexicalStats, err = rag.SearchLexical(ctx, idx, args.Query, after)
+		hits, lexicalStats, err = rag.SearchLexical(ctx, idx, effectiveQuery, after)
 		stats = lexicalStats
 	case "hybrid":
 		var hybridStats rag.HybridStats
-		hits, hybridStats, err = rag.SearchHybrid(ctx, idx, args.Query, before, after)
+		hits, hybridStats, err = rag.SearchHybrid(ctx, idx, effectiveQuery, before, after)
 		stats = hybridStats
 	}
 	if err != nil {
 		return nil, searchResult{}, err
 	}
-	res := searchResult{Query: args.Query, Count: len(hits), Hits: trimHits(hits, 600), Pipeline: stats}
+	res := searchResult{
+		Query:    effectiveQuery,
+		Rewrite:  rewrite,
+		Count:    len(hits),
+		Hits:     trimHits(hits, 600),
+		Pipeline: stats,
+	}
+	if rewrite != nil {
+		res.OriginalQuery = args.Query
+	}
 	return jsonContent(res), res, nil
 }
 

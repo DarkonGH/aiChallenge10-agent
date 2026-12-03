@@ -14,10 +14,12 @@ import (
 )
 
 type askOutput struct {
-	Question string    `json:"question"`
-	Answer   string    `json:"answer"`
-	Sources  []rag.Hit `json:"sources"`
-	Pipeline any       `json:"pipeline"`
+	Question    string       `json:"question"`
+	SearchQuery string       `json:"search_query,omitempty"`
+	Rewrite     *rag.Rewrite `json:"rewrite,omitempty"`
+	Answer      string       `json:"answer"`
+	Sources     []rag.Hit    `json:"sources"`
+	Pipeline    any          `json:"pipeline"`
 }
 
 func main() {
@@ -29,7 +31,8 @@ func main() {
 	topKAfter := flag.Int("top-k-after", 0, "сколько чанков оставить после фильтра")
 	topKBefore := flag.Int("top-k-before", rag.DefaultTopKBefore, "сколько кандидатов взять до фильтра")
 	minScore := flag.Float64("min-score", rag.DefaultMinScore, "порог similarity для mode=filter")
-	model := flag.String("model", os.Getenv("LLM_MODEL"), "модель для ответа")
+	rewriteFlag := flag.Bool("rewrite", false, "переформулировать вопрос перед поиском")
+	model := flag.String("model", os.Getenv("LLM_MODEL"), "модель для ответа и rewrite")
 	flag.Parse()
 
 	if *question == "" {
@@ -66,23 +69,34 @@ func main() {
 	}
 
 	ctx := context.Background()
+	searchQuery := *question
+	var rewrite *rag.Rewrite
+	if *rewriteFlag {
+		res, err := rag.NewRewriter(client, *model).Rewrite(ctx, *question)
+		if err != nil {
+			log.Fatalf("rag-ask: rewrite: %v", err)
+		}
+		searchQuery = res.Query
+		rewrite = &res
+	}
+
 	var hits []rag.Hit
 	var stats any
 	switch modeName {
 	case "filter":
 		var filterStats rag.FilterStats
-		hits, filterStats, err = rag.SearchFiltered(ctx, idx, *question, *topKBefore, after, *minScore)
+		hits, filterStats, err = rag.SearchFiltered(ctx, idx, searchQuery, *topKBefore, after, *minScore)
 		stats = filterStats
 	case "lexical":
 		var lexicalStats rag.LexicalStats
-		hits, lexicalStats, err = rag.SearchLexical(ctx, idx, *question, after)
+		hits, lexicalStats, err = rag.SearchLexical(ctx, idx, searchQuery, after)
 		stats = lexicalStats
 	case "hybrid":
 		var hybridStats rag.HybridStats
-		hits, hybridStats, err = rag.SearchHybrid(ctx, idx, *question, *topKBefore, after)
+		hits, hybridStats, err = rag.SearchHybrid(ctx, idx, searchQuery, *topKBefore, after)
 		stats = hybridStats
 	default:
-		hits, err = rag.Search(ctx, idx, *question, after)
+		hits, err = rag.Search(ctx, idx, searchQuery, after)
 		stats = rag.FilterStats{
 			Mode:       "vector",
 			TopKBefore: after,
@@ -103,10 +117,12 @@ func main() {
 	}
 
 	data, err := json.MarshalIndent(askOutput{
-		Question: answer.Question,
-		Answer:   answer.Text,
-		Sources:  answer.Sources,
-		Pipeline: stats,
+		Question:    answer.Question,
+		SearchQuery: searchQuery,
+		Rewrite:     rewrite,
+		Answer:      answer.Text,
+		Sources:     answer.Sources,
+		Pipeline:    stats,
 	}, "", "  ")
 	if err != nil {
 		log.Fatalf("rag-ask: %v", err)

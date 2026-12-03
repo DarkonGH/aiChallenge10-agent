@@ -33,12 +33,15 @@ internal/rag/
   lexical.go    BM25 по тексту чанков
   fusion.go     RRF-объединение vector + lexical
   hybrid.go     hybrid-поиск
+  rewrite.go    переформулировка вопроса через LLM
 
-cmd/rag-index/    CLI для индексации
-cmd/rag-ask/      CLI: поиск + ответ LLM
-cmd/rag-bench/    сравнение vector/filter/hybrid на 10 вопросах
-cmd/rag-lex-bench/ сравнение vector/lexical/hybrid на точных токенах
-cmd/mcp-rag/      MCP-сервер rag_*
+cmd/rag-index/        CLI для индексации
+cmd/rag-ask/          CLI: поиск + ответ LLM, режимы и rewrite
+cmd/rag-bench/        сравнение vector/filter/hybrid на 10 вопросах
+cmd/rag-lex-bench/    сравнение vector/lexical/hybrid на точных токенах
+cmd/rag-rewrite/      генерация кэша переформулировок
+cmd/rag-rewrite-bench сравнение исходного и переформулированного запроса
+cmd/mcp-rag/          MCP-сервер rag_*
 ```
 
 ## Индексация
@@ -131,7 +134,7 @@ EMBEDDING_MODEL=nomic-embed-text
 | Инструмент | Что делает |
 |---|---|
 | `rag_index` | индексирует файлы/каталоги и сохраняет JSON |
-| `rag_search` | ищет top-k чанков; режимы `vector`, `filter`, `lexical`, `hybrid` |
+| `rag_search` | ищет top-k чанков; режимы `vector`, `filter`, `lexical`, `hybrid`; `rewrite=true` переписывает вопрос |
 | `rag_config` | показывает/меняет `mode`, `min_score`, `top_k_before`, `top_k_after` |
 | `rag_stats` | показывает документы, чанки, модель и путь индекса |
 | `rag_reload` | перечитывает индекс с диска |
@@ -349,6 +352,112 @@ go run ./cmd/rag-lex-bench -details
 go run ./cmd/rag-bench -details
 ```
 
+## Переформулировка запроса
+
+Перед поиском вопрос можно переписать в поисковый запрос. Это отдельный
+этап: исходный вопрос остаётся для ответа, а в индекс уходит `search_query`.
+
+```text
+вопрос → rewrite → поиск (vector/lexical/hybrid) → top-5 → LLM
+```
+
+Переписывает модель. Правила промпта:
+
+- вернуть только поисковый запрос, без ответа и пояснений;
+- сохранить точные идентификаторы: имена функций, инструментов, полей,
+  переменных окружения, коды ошибок и версии;
+- добавить ключевые термины и синонимы, которые могут встретиться в тексте;
+- писать на языке вопроса.
+
+Если модель потеряла идентификатор вроде `rag_list`, `RAG_INDEX` или
+`v1.8.0`, Go-код добавляет его обратно: rewrite не должен менять точные
+токены.
+
+### CLI и MCP
+
+```bash
+go run ./cmd/rag-ask \
+  -index "$HOME/.local/share/goagent/rag/accumul-structural.json" \
+  -question "Какие три разновидности свинцово-кислотных аккумуляторов описаны в документе?" \
+  -mode hybrid -rewrite -top-k-before 50 -top-k-after 5
+```
+
+В JSON появятся `search_query` и `rewrite`:
+
+```json
+{
+  "question": "Какие три разновидности ...",
+  "search_query": "три разновидности свинцово-кислотных аккумуляторов ...",
+  "rewrite": {"original": "...", "query": "..."}
+}
+```
+
+В MCP:
+
+```json
+{"query":"...","mode":"hybrid","rewrite":true,"top_k_before":50,"top_k_after":5}
+```
+
+`rag_search` вернёт `query` (фактический запрос), `original_query` и
+`rewrite`; по ним видно, что ушло в поиск.
+
+### Кэш для воспроизводимых прогонов
+
+Модель недетерминирована, поэтому для сравнения используется кэш:
+
+```bash
+go run ./cmd/rag-rewrite \
+  -questions testdata/day22-questions.json \
+  -out testdata/day23-rewrites.json
+```
+
+Повторный запуск без `-force` берёт готовые переформулировки и не тратит
+LLM-вызовы. Для одного вопроса можно поправить запись в JSON вручную и
+перезапустить бенч.
+
+### Результат: исходный vs переформулированный
+
+10 вопросов дня 22, `top_k_before=50`, `top_k_after=5`, `min_score=0.63`.
+
+| индекс | режим | запрос | hit@5 | loose@5 | junk@5 | MRR |
+|---|---|---|---:|---:|---:|---:|
+| structural | vector | исходный | 7/10 | 9/10 | 14 | 0.525 |
+| structural | vector | rewrite | 7/10 | 7/10 | 12 | 0.490 |
+| structural | hybrid | исходный | 7/10 | 7/10 | 13 | 0.517 |
+| structural | hybrid | rewrite | **9/10** | 8/10 | 11 | **0.600** |
+| structural | filter | исходный | 7/10 | 9/10 | 11 | 0.525 |
+| structural | filter | rewrite | 5/10 | 7/10 | 8 | 0.420 |
+| fixed | vector | исходный | 7/10 | 7/10 | 15 | 0.520 |
+| fixed | vector | rewrite | 6/10 | 5/10 | 15 | 0.475 |
+| fixed | hybrid | исходный | 7/10 | 7/10 | 12 | 0.517 |
+| fixed | hybrid | rewrite | **9/10** | 6/10 | 11 | **0.592** |
+| fixed | filter | исходный | 7/10 | 7/10 | 11 | 0.520 |
+| fixed | filter | rewrite | 4/10 | 4/10 | 10 | 0.400 |
+
+Главный вывод: rewrite хорошо работает вместе с hybrid.
+
+- hybrid: `hit@5` 7/10 → **9/10** на обоих индексах;
+- hybrid: `junk@5` 13 → 11 (structural) и 12 → 11 (fixed);
+- hybrid: MRR 0.517 → 0.600 / 0.592;
+- исправлены Q1, Q3 и Q8;
+- Q10 не исправлен: нужного чанка нет даже в top-50.
+
+С vector и filter rewrite ведёт себя хуже:
+
+- vector: structural hit не изменился, loose 9 → 7; fixed hit 7 → 6;
+- filter: hit 7 → 5 (structural) и 7 → 4 (fixed), потому что
+  переформулированный запрос даёт другие cosine-оценки, и порог `0.63`
+  отсекает часть нужных чанков.
+
+Поэтому rewrite — не универсальное улучшение, а этап, который надо
+сочетать с hybrid и заново калибровать порог, если после него стоит filter.
+
+Проверка:
+
+```bash
+go run ./cmd/rag-rewrite-bench -details
+```
+
 ## Ограничения
 
 - PDF без текстового слоя не индексируется без OCR.
@@ -362,6 +471,13 @@ go run ./cmd/rag-bench -details
 - Hybrid с равными весами может вытеснять семантические чанки точными
   совпадениями. Веса `FuseWeighted` пока не калибровались на большом
   наборе; текущий вариант — осознанно простой baseline.
+- Rewrite добавляет LLM-вызов и недетерминирован: для сравнений нужен
+  кэш `testdata/day23-rewrites.json`, иначе два прогона дадут разные
+  запросы. На 10 вопросах rewrite улучшает hybrid, но ухудшает vector и
+  filter; порог `min_score` после rewrite нужно калибровать заново.
+- Rewrite не гарантирует ответ: Q3 после rewrite находит чанк с
+  сульфатацией, но LLM всё равно может не назвать её в ответе. Это
+  generation-ошибка, а не retrieval.
 
 ## Стратегии chunking
 
