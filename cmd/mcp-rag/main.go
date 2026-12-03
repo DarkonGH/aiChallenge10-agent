@@ -183,7 +183,7 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 			after = 3
 		}
 		before = after
-	case "filter", "hybrid":
+	case "filter", "hybrid", "hybrid+filter":
 		if after <= 0 {
 			after = cfg.TopKAfter
 		}
@@ -324,7 +324,7 @@ func ragConfig(_ context.Context, _ *mcp.CallToolRequest, args configArgs) (*mcp
 
 func (c ragConfigState) validate() error {
 	switch c.Mode {
-	case "vector", "filter", "lexical", "hybrid":
+	case "vector", "filter", "lexical", "hybrid", "hybrid+filter":
 	default:
 		return fmt.Errorf("rag_config: mode должен быть vector, filter, lexical, hybrid или hybrid+filter, получено %q", c.Mode)
 	}
