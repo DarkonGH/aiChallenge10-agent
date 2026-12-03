@@ -42,11 +42,11 @@ var (
 
 type searchArgs struct {
 	Query      string  `json:"query" jsonschema:"поисковый запрос"`
-	Mode       string  `json:"mode,omitempty" jsonschema:"режим: vector, filter, lexical или hybrid; по умолчанию vector"`
+	Mode       string  `json:"mode,omitempty" jsonschema:"режим: vector, filter, lexical, hybrid или hybrid+filter; по умолчанию vector"`
 	TopK       int     `json:"top_k,omitempty" jsonschema:"сколько фрагментов вернуть, по умолчанию 3"`
 	TopKBefore int     `json:"top_k_before,omitempty" jsonschema:"сколько кандидатов взять до фильтра/слияния, по умолчанию 50"`
 	TopKAfter  int     `json:"top_k_after,omitempty" jsonschema:"сколько фрагментов оставить после фильтра/слияния"`
-	MinScore   float64 `json:"min_score,omitempty" jsonschema:"порог similarity для mode=filter, по умолчанию 0.63"`
+	MinScore   float64 `json:"min_score,omitempty" jsonschema:"порог similarity для mode=filter и hybrid+filter, по умолчанию 0.63"`
 	Rewrite    bool    `json:"rewrite,omitempty" jsonschema:"переформулировать вопрос в поисковый запрос перед поиском"`
 	Index      string  `json:"index,omitempty" jsonschema:"имя индекса в каталоге RAG_INDEX; пусто — активный"`
 }
@@ -117,7 +117,8 @@ func main() {
 		Description: "Ищет по локальному индексу RAG. " +
 			"Возвращает top-k фрагментов с источником, страницей и заголовком. " +
 			"mode=vector — векторный поиск; mode=filter — top-50 кандидатов и отсечение по min_score; " +
-			"mode=lexical — BM25 по точным словам; mode=hybrid — vector + BM25 и RRF. " +
+			"mode=lexical — BM25 по точным словам; mode=hybrid — vector + BM25 и RRF; " +
+			"mode=hybrid+filter — фильтр векторных кандидатов, затем vector + BM25 и RRF. " +
 			"rewrite=true — сначала переформулировать вопрос в поисковый запрос. " +
 			"Используй, когда нужен ответ по проиндексированным документам.",
 	}, ragSearch)
@@ -195,7 +196,7 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 		}
 		before = after
 	default:
-		return nil, searchResult{}, fmt.Errorf("rag_search: неизвестный режим %q (vector, filter, lexical или hybrid)", args.Mode)
+		return nil, searchResult{}, fmt.Errorf("rag_search: неизвестный режим %q (vector, filter, lexical, hybrid или hybrid+filter)", args.Mode)
 	}
 	if before <= 0 {
 		before = rag.DefaultTopKBefore
@@ -255,6 +256,14 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 		var hybridStats rag.HybridStats
 		hits, hybridStats, err = rag.SearchHybrid(ctx, idx, effectiveQuery, before, after)
 		stats = hybridStats
+	case "hybrid+filter":
+		minScore := args.MinScore
+		if minScore <= 0 {
+			minScore = cfg.MinScore
+		}
+		var hybridFilterStats rag.HybridFilterStats
+		hits, hybridFilterStats, err = rag.SearchHybridFiltered(ctx, idx, effectiveQuery, before, after, minScore)
+		stats = hybridFilterStats
 	}
 	if err != nil {
 		return nil, searchResult{}, err
@@ -317,7 +326,7 @@ func (c ragConfigState) validate() error {
 	switch c.Mode {
 	case "vector", "filter", "lexical", "hybrid":
 	default:
-		return fmt.Errorf("rag_config: mode должен быть vector, filter, lexical или hybrid, получено %q", c.Mode)
+		return fmt.Errorf("rag_config: mode должен быть vector, filter, lexical, hybrid или hybrid+filter, получено %q", c.Mode)
 	}
 	if c.MinScore <= 0 || c.MinScore > 1 {
 		return fmt.Errorf("rag_config: min_score должен быть в (0, 1], получено %v", c.MinScore)
