@@ -1,0 +1,73 @@
+[
+  {
+    "seconds": 6,
+    "lines": [
+      ["День 23 · финальное сравнение", 26, "accent", 10],
+      ["10 контрольных вопросов", 22, "fg", 10],
+      ["2 индекса: structural / fixed", 18, "dim", 0]
+    ]
+  },
+  {
+    "seconds": 6,
+    "lines": [
+      ["Варианты", 26, "accent", 10],
+      ["vector → vector+filter", 22, "fg", 10],
+      ["hybrid → hybrid+rewrite", 22, "fg", 10],
+      ["+ filter 0.60", 18, "dim", 0]
+    ]
+  },
+  {
+    "seconds": 6,
+    "lines": [
+      ["Q1 · три разновидности", 26, "accent", 10],
+      ["vector: списка нет", 22, "fg", 10],
+      ["rewrite + hybrid: три типа", 22, "fg", 10],
+      ["retrieval исправлен", 18, "dim", 0]
+    ]
+  },
+  {
+    "seconds": 6,
+    "lines": [
+      ["Финальная схема", 26, "accent", 10],
+      ["rewrite → vector top-50", 22, "fg", 10],
+      ["filter 0.60 → BM25 top-50", 22, "fg", 10],
+      ["RRF → top-5", 18, "dim", 0]
+    ]
+  },
+  {
+    "seconds": 6,
+    "lines": [
+      ["Результат", 26, "accent", 10],
+      ["hit 9/10", 22, "fg", 10],
+      ["junk 11 → 12", 22, "fg", 10],
+      ["MRR 0.617", 18, "dim", 0]
+    ]
+  },
+  {
+    "seconds": 6,
+    "lines": [
+      ["Chunking", 26, "accent", 10],
+      ["structural выиграл", 22, "fg", 10],
+      ["loose 8 vs 6", 22, "fg", 10],
+      ["MRR 0.617 vs 0.608", 18, "dim", 0]
+    ]
+  },
+  {
+    "seconds": 6,
+    "lines": [
+      ["Reranker", 26, "accent", 10],
+      ["проверен", 22, "fg", 10],
+      ["Q1 не исправил", 22, "fg", 10],
+      ["4 сек · 600 МБ — отклонён", 18, "dim", 0]
+    ]
+  },
+  {
+    "seconds": 6,
+    "lines": [
+      ["Итог", 26, "accent", 10],
+      ["hybrid+rewrite+filter", 22, "fg", 10],
+      ["9/10 · код + таблица", 22, "fg", 10],
+      ["Q10 остался miss", 18, "dim", 0]
+    ]
+  }
+]

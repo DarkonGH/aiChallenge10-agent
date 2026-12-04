@@ -53,18 +53,21 @@ type Index struct {
 	Chunks    []Chunk      `json:"chunks"`
 }
 
-// Hit is one search result.
+// Hit is one search result. Score is the final score in the selected mode;
+// VectorScore and LexicalScore keep the stage-specific values for hybrid output.
 type Hit struct {
-	Score   float64 `json:"score"`
-	Doc     string  `json:"doc"`
-	File    string  `json:"file,omitempty"`
-	Source  string  `json:"source,omitempty"`
-	Title   string  `json:"title,omitempty"`
-	Section string  `json:"section,omitempty"`
-	Page    int     `json:"page,omitempty"`
-	Heading string  `json:"heading,omitempty"`
-	ChunkID string  `json:"chunk_id"`
-	Text    string  `json:"text"`
+	Score        float64 `json:"score"`
+	VectorScore  float64 `json:"vector_score,omitempty"`
+	LexicalScore float64 `json:"lexical_score,omitempty"`
+	Doc          string  `json:"doc"`
+	File         string  `json:"file,omitempty"`
+	Source       string  `json:"source,omitempty"`
+	Title        string  `json:"title,omitempty"`
+	Section      string  `json:"section,omitempty"`
+	Page         int     `json:"page,omitempty"`
+	Heading      string  `json:"heading,omitempty"`
+	ChunkID      string  `json:"chunk_id"`
+	Text         string  `json:"text"`
 }
 
 // Page is extracted text from one PDF page or one text file.
@@ -94,3 +97,12 @@ type Stats struct {
 }
 
 func nowRFC3339() string { return time.Now().UTC().Format(time.RFC3339) }
+
+// chunkIdentity returns the stable ID used for de-duplication. Older indexes
+// populate ID, while hand-built indexes in tests may only set ChunkID.
+func chunkIdentity(chunk Chunk) string {
+	if chunk.ID != "" {
+		return chunk.ID
+	}
+	return chunk.ChunkID
+}

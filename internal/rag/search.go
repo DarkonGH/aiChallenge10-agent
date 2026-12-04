@@ -53,7 +53,7 @@ func Search(ctx context.Context, idx *Index, query string, topK int) ([]Hit, err
 			Section: chunk.Section,
 			Page:    chunk.Page,
 			Heading: chunk.Heading,
-			ChunkID: chunk.ID,
+			ChunkID: chunkIdentity(chunk),
 			Text:    chunk.Text,
 		})
 	}
