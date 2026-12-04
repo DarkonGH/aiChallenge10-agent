@@ -61,7 +61,7 @@ func (a *Answerer) AnswerHits(ctx context.Context, question string, hits []Hit) 
 		return nil, fmt.Errorf("rag: LLM: %w", err)
 	}
 	text := strings.TrimSpace(resp.Content)
-	quotes := BuildQuotes(question, hits, 0)
+	quotes := BuildQuotesForAnswer(question, text, hits, 0)
 	text = appendCitations(text, hits, quotes)
 	return &Answer{
 		Question: question,
@@ -76,7 +76,15 @@ func (a *Answerer) AnswerHits(ctx context.Context, question string, hits []Hit) 
 // trailer is removed first so the answer does not contain two source lists.
 func appendCitations(text string, hits []Hit, quotes []Quote) string {
 	text = stripModelSources(text)
-	block := FormatCitations(hits, quotes)
+	// If the model marked specific chunks, list only those: unused top-k
+	// chunks are context, not sources for this answer.
+	block := ""
+	if used := CitationNumbers(text); len(used) > 0 {
+		block = FormatCitationsUsed(quotes, used)
+	}
+	if block == "" {
+		block = FormatCitations(hits, quotes)
+	}
 	if block == "" {
 		return text
 	}

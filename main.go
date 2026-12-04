@@ -1070,16 +1070,46 @@ func (a *app) ensureCitations(answer string) string {
 			break
 		}
 	}
+
+	// The model often calls rag_search several times. Each result numbers its
+	// own quotes from [1], so taking only the latest result makes the block
+	// contradict the body. Collect every quote of this turn and remap each
+	// marker to the quote that actually supports its sentence.
+	var all []rag.Quote
+	seen := map[string]bool{}
+	lastCitations := ""
+	var lastQuotes []rag.Quote
 	for i := len(msgs) - 1; i >= start; i-- {
 		citations, quotes := toolCitations(msgs[i].Content)
-		if citations == "" {
-			continue
+		if citations != "" && lastCitations == "" {
+			lastCitations = citations
+			lastQuotes = quotes
 		}
-		// Show only the sources the model actually referenced in the answer.
-		if filtered := rag.FormatCitationsUsed(quotes, rag.CitationNumbers(answer)); filtered != "" {
-			return answer + "\n\n" + filtered
+		for _, q := range quotes {
+			id := q.ChunkID
+			if id == "" {
+				id = q.Source
+			}
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			all = append(all, q)
 		}
-		return answer + "\n\n" + citations
+	}
+
+	nums := rag.CitationNumbers(answer)
+	picked := rag.SelectQuotesForAnswer(answer, all)
+	for n := range nums {
+		if _, ok := picked[n]; !ok && n >= 1 && n <= len(lastQuotes) {
+			picked[n] = lastQuotes[n-1]
+		}
+	}
+	if len(picked) > 0 {
+		return answer + "\n\n" + rag.FormatCitationMap(picked)
+	}
+	if lastCitations != "" {
+		return answer + "\n\n" + lastCitations
 	}
 	return answer
 }

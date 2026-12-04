@@ -19,10 +19,37 @@ type Quote struct {
 // может пересказать ответ, но источники и цитаты не должны зависеть от того,
 // соблюдала ли она формат.
 func BuildQuotes(question string, hits []Hit, maxChars int) []Quote {
+	return buildQuotes(queryTerms(question), hits, maxChars)
+}
+
+// BuildQuotesForAnswer uses both the question and the generated answer to pick
+// excerpts. The answer names the actual facts («сурьма», «электролит», «вода»),
+// so the quote can show the sentence that supports it instead of a nearby
+// paragraph that merely shares a common word.
+func BuildQuotesForAnswer(question, answer string, hits []Hit, maxChars int) []Quote {
+	terms := mergeTerms(queryTerms(question), queryTerms(answer))
+	return buildQuotes(terms, hits, maxChars)
+}
+
+func mergeTerms(lists ...[]string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, list := range lists {
+		for _, term := range list {
+			if term == "" || seen[term] {
+				continue
+			}
+			seen[term] = true
+			out = append(out, term)
+		}
+	}
+	return out
+}
+
+func buildQuotes(terms []string, hits []Hit, maxChars int) []Quote {
 	if maxChars <= 0 {
 		maxChars = 120
 	}
-	terms := queryTerms(question)
 	out := make([]Quote, 0, len(hits))
 	seen := map[string]bool{}
 	for _, hit := range hits {
@@ -80,46 +107,76 @@ func bestExcerpt(text string, terms []string, maxChars int) string {
 	}
 
 	lower := []rune(strings.ToLower(text))
-	anchor := -1
-	anchorLen := 0
+
+	// Выбираем окно не по первому вхождению термина, а по покрытию запроса:
+	// так цитата попадает на «сурьма ... расход воды», а не на соседний
+	// абзац про напряжение. При равном покрытии выигрывает более длинный
+	// термин и более раннее окно.
+	bestStart, bestAnchor := 0, 0
+	bestScore, bestCover := -1, -1
 	for _, term := range terms {
 		termRunes := []rune(term)
-		idx := indexRunes(lower, termRunes)
-		if idx < 0 {
+		if len(termRunes) == 0 {
 			continue
 		}
-		// Самый длинный термин обычно информативнее: «свинцово-сурьмянистые»
-		// важнее, чем «отличаются». При равной длине берём более ранний.
-		if len(termRunes) > anchorLen || (len(termRunes) == anchorLen && (anchor < 0 || idx < anchor)) {
-			anchor = idx
-			anchorLen = len(termRunes)
+		from := 0
+		for from < len(lower) {
+			idx := indexRunes(lower[from:], termRunes)
+			if idx < 0 {
+				break
+			}
+			idx += from
+			start := idx - maxChars/4
+			if start < 0 {
+				start = 0
+			}
+			if start+maxChars > len(runes) {
+				start = len(runes) - maxChars
+			}
+			if start < 0 {
+				start = 0
+			}
+			end := start + maxChars
+			if end > len(lower) {
+				end = len(lower)
+			}
+			window := lower[start:end]
+			score, cover := 0, 0
+			for _, other := range terms {
+				otherRunes := []rune(other)
+				if len(otherRunes) > 0 && indexRunes(window, otherRunes) >= 0 {
+					score++
+					cover += len(otherRunes)
+				}
+			}
+			if score > bestScore || (score == bestScore && cover > bestCover) ||
+				(score == bestScore && cover == bestCover && start < bestStart) {
+				bestScore, bestCover = score, cover
+				bestStart, bestAnchor = start, idx
+			}
+			from = idx + 1
 		}
 	}
-	if anchor < 0 {
-		anchor = 0
+	if bestScore < 0 {
+		bestStart = 0
 	}
-	start := anchor
-	// Начинаем с начала предложения, если оно недалеко от найденного термина.
+	start := bestStart
+	// Начинаем с начала предложения, если это не выкидывает найденный термин.
 	if start > 0 {
-		for i := start - 1; i >= 0 && start-i < 160; i-- {
+		for i := start - 1; i >= 0 && start-i < 80; i-- {
 			if runes[i] == '.' || runes[i] == '!' || runes[i] == '?' {
-				start = i + 1
+				if i+1 <= bestAnchor {
+					start = i + 1
+				}
 				break
 			}
 		}
 	}
-	if start+maxChars > len(runes) {
-		start = len(runes) - maxChars
-	}
-	if start < 0 {
-		start = 0
-	}
-	// Окно не должно начинаться позже термина: иначе термин выпадет.
-	if start > anchor {
-		start = anchor
+	if start > bestAnchor {
+		start = bestAnchor
 	}
 	// Не начинаем посреди слова, если это не выкидывает сам термин.
-	for start < anchor && start > 0 && !unicode.IsSpace(runes[start-1]) {
+	for start < bestAnchor && start > 0 && !unicode.IsSpace(runes[start-1]) {
 		start++
 	}
 	end := start + maxChars
