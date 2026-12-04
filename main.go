@@ -15,6 +15,7 @@ import (
 	"github.com/DarkonGH/aiChallenge10-agent/internal/llm"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/mcp"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/memory"
+	"github.com/DarkonGH/aiChallenge10-agent/internal/rag"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/readline"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/scheduler"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/task"
@@ -1034,6 +1035,55 @@ func (a *app) turnError(err error) {
 // ask has no fixed turn deadline: a schedule may legitimately run for hours.
 // Each HTTP call to the model still has its own client timeout, and Ctrl-C
 // cancels the turn and every scheduler derived from it.
+// toolCitations pulls the ready citation and quote fields out of a rag_search
+// tool result. The result arrives wrapped in an untrusted-output block and its
+// tail is often truncated inside the large hits array, so only the JSON prefix
+// up to "hits" is decoded.
+func toolCitations(content string) (string, []rag.Quote) {
+	start := strings.Index(content, "{")
+	if start < 0 {
+		return "", nil
+	}
+	prefix := content[start:]
+	if end := strings.Index(prefix, `,"hits"`); end >= 0 {
+		prefix = prefix[:end] + "}"
+	}
+	var tr struct {
+		Citations string      `json:"citations"`
+		Quotes    []rag.Quote `json:"quotes"`
+	}
+	if json.Unmarshal([]byte(prefix), &tr) != nil {
+		return "", nil
+	}
+	return tr.Citations, tr.Quotes
+}
+
+func (a *app) ensureCitations(answer string) string {
+	if strings.Contains(answer, "Источники и цитаты:") || strings.Contains(answer, "Цитаты:") {
+		return answer
+	}
+	msgs := a.hist.Active()
+	start := 0
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i].Role == "user" {
+			start = i + 1
+			break
+		}
+	}
+	for i := len(msgs) - 1; i >= start; i-- {
+		citations, quotes := toolCitations(msgs[i].Content)
+		if citations == "" {
+			continue
+		}
+		// Show only the sources the model actually referenced in the answer.
+		if filtered := rag.FormatCitationsUsed(quotes, rag.CitationNumbers(answer)); filtered != "" {
+			return answer + "\n\n" + filtered
+		}
+		return answer + "\n\n" + citations
+	}
+	return answer
+}
+
 func (a *app) ask(text string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -1061,9 +1111,14 @@ func (a *app) ask(text string) {
 			a.turnError(err)
 			return
 		}
+		base := answer
+		answer = a.ensureCitations(answer)
 		if !streamed {
 			fmt.Println()
 			fmt.Println(answer)
+		} else if answer != base {
+			fmt.Println()
+			fmt.Println(strings.TrimSpace(strings.TrimPrefix(answer, base)))
 		}
 		a.footer()
 		return
@@ -1099,9 +1154,14 @@ func (a *app) ask(text string) {
 		a.turnError(err)
 		return
 	}
+	base := answer
+	answer = a.ensureCitations(answer)
 	if !streamed {
 		fmt.Println()
 		fmt.Println(answer)
+	} else if answer != base {
+		fmt.Println()
+		fmt.Println(strings.TrimSpace(strings.TrimPrefix(answer, base)))
 	}
 	a.footer()
 }

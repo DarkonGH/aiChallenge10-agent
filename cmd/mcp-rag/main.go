@@ -55,6 +55,9 @@ type searchResult struct {
 	Query         string       `json:"query"`
 	OriginalQuery string       `json:"original_query,omitempty"`
 	Rewrite       *rag.Rewrite `json:"rewrite,omitempty"`
+	CitationHint  string       `json:"citation_hint,omitempty"`
+	Citations     string       `json:"citations,omitempty"`
+	Quotes        []rag.Quote  `json:"quotes"`
 	Count         int          `json:"count"`
 	Hits          []rag.Hit    `json:"hits"`
 	Pipeline      any          `json:"pipeline,omitempty"`
@@ -115,7 +118,7 @@ func main() {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "rag_search",
 		Description: "Ищет по локальному индексу RAG. " +
-			"Возвращает top-k фрагментов с источником, страницей и заголовком. " +
+			"Возвращает top-k фрагментов, quotes и готовый citations (Источники + Цитаты). " +
 			"mode=vector — векторный поиск; mode=filter — top-50 кандидатов и отсечение по min_score; " +
 			"mode=lexical — BM25 по точным словам; mode=hybrid — vector + BM25 и RRF; " +
 			"mode=hybrid+filter — фильтр векторных кандидатов, затем vector + BM25 и RRF. " +
@@ -268,12 +271,16 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 	if err != nil {
 		return nil, searchResult{}, err
 	}
+	quotes := rag.BuildQuotes(effectiveQuery, hits, 0)
 	res := searchResult{
-		Query:    effectiveQuery,
-		Rewrite:  rewrite,
-		Count:    len(hits),
-		Hits:     trimHits(hits, 600),
-		Pipeline: stats,
+		Query:        effectiveQuery,
+		Rewrite:      rewrite,
+		CitationHint: "В финальном ответе после каждого факта ставь [1], [2] подряд без пропусков — номера из citations; список источников не дублируй.",
+		Count:        len(hits),
+		Hits:         trimHits(hits, 600),
+		Quotes:       quotes,
+		Citations:    rag.FormatCitations(hits, quotes),
+		Pipeline:     stats,
 	}
 	if rewrite != nil {
 		res.OriginalQuery = args.Query

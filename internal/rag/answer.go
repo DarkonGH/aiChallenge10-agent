@@ -76,39 +76,11 @@ func (a *Answerer) AnswerHits(ctx context.Context, question string, hits []Hit) 
 // trailer is removed first so the answer does not contain two source lists.
 func appendCitations(text string, hits []Hit, quotes []Quote) string {
 	text = stripModelSources(text)
-	if len(hits) == 0 {
+	block := FormatCitations(hits, quotes)
+	if block == "" {
 		return text
 	}
-	var b strings.Builder
-	b.WriteString(text)
-	b.WriteString("\n\nИсточники:\n")
-	for i, hit := range hits {
-		fmt.Fprintf(&b, "[%d] %s", i+1, citationSource(hit))
-		if hit.Section != "" {
-			fmt.Fprintf(&b, " · %s", hit.Section)
-		}
-		if hit.Page > 0 {
-			fmt.Fprintf(&b, " · стр. %d", hit.Page)
-		}
-		if hit.ChunkID != "" {
-			fmt.Fprintf(&b, " · chunk %s", hit.ChunkID)
-		}
-		b.WriteString("\n")
-	}
-	if len(quotes) > 0 {
-		b.WriteString("\nЦитаты:\n")
-		for i, q := range quotes {
-			fmt.Fprintf(&b, "[%d] «%s» — %s", i+1, q.Text, q.Source)
-			if q.Section != "" {
-				fmt.Fprintf(&b, " · %s", q.Section)
-			}
-			if q.ChunkID != "" {
-				fmt.Fprintf(&b, " · chunk %s", q.ChunkID)
-			}
-			b.WriteString("\n")
-		}
-	}
-	return strings.TrimSpace(b.String())
+	return strings.TrimSpace(text) + "\n\n" + block
 }
 
 func stripModelSources(text string) string {

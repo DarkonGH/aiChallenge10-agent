@@ -1,6 +1,7 @@
 package rag
 
 import (
+	"fmt"
 	"strings"
 	"unicode"
 )
@@ -19,7 +20,7 @@ type Quote struct {
 // соблюдала ли она формат.
 func BuildQuotes(question string, hits []Hit, maxChars int) []Quote {
 	if maxChars <= 0 {
-		maxChars = 360
+		maxChars = 120
 	}
 	terms := queryTerms(question)
 	out := make([]Quote, 0, len(hits))
@@ -146,4 +147,88 @@ func indexRunes(haystack, needle []rune) int {
 		}
 	}
 	return -1
+}
+
+// FormatCitations builds a ready-to-show citations block. Each chunk is one
+// line: the quote followed by its source in parentheses. That keeps the
+// source next to the exact text it belongs to, even when several chunks are
+// returned.
+func FormatCitations(hits []Hit, quotes []Quote) string {
+	var b strings.Builder
+	if len(quotes) > 0 {
+		b.WriteString("Источники и цитаты:\n")
+		for i, q := range quotes {
+			fmt.Fprintf(&b, "[%d] «%s» (%s)\n", i+1, oneLine(q.Text, 120), quoteMeta(q))
+		}
+		return strings.TrimSpace(b.String())
+	}
+	if len(hits) == 0 {
+		return ""
+	}
+	b.WriteString("Источники:\n")
+	for i, h := range hits {
+		fmt.Fprintf(&b, "[%d] %s\n", i+1, hitMeta(h))
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// FormatCitationsUsed builds the citation block only for markers that the
+// answer actually references. Numbers keep their original positions, so [2]
+// and [5] stay [2] and [5] instead of being renumbered.
+func FormatCitationsUsed(quotes []Quote, used map[int]bool) string {
+	if len(quotes) == 0 || len(used) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("Источники и цитаты:\n")
+	written := 0
+	for i, q := range quotes {
+		n := i + 1
+		if !used[n] {
+			continue
+		}
+		fmt.Fprintf(&b, "[%d] «%s» (%s)\n", n, oneLine(q.Text, 120), quoteMeta(q))
+		written++
+	}
+	if written == 0 {
+		return ""
+	}
+	return strings.TrimSpace(b.String())
+}
+
+func oneLine(s string, maxChars int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	runes := []rune(s)
+	if len(runes) <= maxChars {
+		return s
+	}
+	return strings.TrimSpace(string(runes[:maxChars])) + "…"
+}
+
+func quoteMeta(q Quote) string {
+	meta := []string{q.Source}
+	if q.Section != "" {
+		meta = append(meta, q.Section)
+	}
+	if q.Page > 0 {
+		meta = append(meta, fmt.Sprintf("стр. %d", q.Page))
+	}
+	if q.ChunkID != "" {
+		meta = append(meta, "chunk "+q.ChunkID)
+	}
+	return strings.Join(meta, " · ")
+}
+
+func hitMeta(h Hit) string {
+	meta := []string{citationSource(h)}
+	if h.Section != "" {
+		meta = append(meta, h.Section)
+	}
+	if h.Page > 0 {
+		meta = append(meta, fmt.Sprintf("стр. %d", h.Page))
+	}
+	if h.ChunkID != "" {
+		meta = append(meta, "chunk "+h.ChunkID)
+	}
+	return strings.Join(meta, " · ")
 }
