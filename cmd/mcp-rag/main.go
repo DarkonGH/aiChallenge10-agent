@@ -33,8 +33,8 @@ var (
 
 	cfgMu        sync.RWMutex
 	searchConfig = ragConfigState{
-		Mode:       "vector",
-		MinScore:   rag.DefaultMinScore,
+		Mode:       rag.DefaultMode,
+		MinScore:   rag.DefaultHybridMinScore,
 		TopKBefore: rag.DefaultTopKBefore,
 		TopKAfter:  rag.DefaultTopKAfter,
 	}
@@ -297,8 +297,8 @@ func ragConfig(_ context.Context, _ *mcp.CallToolRequest, args configArgs) (*mcp
 	cfg := getSearchConfig()
 	if args.Reset {
 		cfg = ragConfigState{
-			Mode:       "vector",
-			MinScore:   rag.DefaultMinScore,
+			Mode:       rag.DefaultMode,
+			MinScore:   rag.DefaultHybridMinScore,
 			TopKBefore: rag.DefaultTopKBefore,
 			TopKAfter:  rag.DefaultTopKAfter,
 		}
