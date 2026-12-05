@@ -6,6 +6,14 @@ import (
 	"strings"
 )
 
+const (
+	// DefaultMode is the retrieval mode used when the caller does not choose one.
+	DefaultMode = "hybrid+filter"
+	// DefaultHybridMinScore is calibrated for rewritten hybrid queries. It is
+	// lower than DefaultMinScore because rewrite changes cosine scores.
+	DefaultHybridMinScore = 0.60
+)
+
 // HybridStats describes one vector + BM25 + RRF search.
 type HybridStats struct {
 	Mode              string `json:"mode"`

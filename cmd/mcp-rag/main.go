@@ -33,8 +33,8 @@ var (
 
 	cfgMu        sync.RWMutex
 	searchConfig = ragConfigState{
-		Mode:       "vector",
-		MinScore:   rag.DefaultMinScore,
+		Mode:       rag.DefaultMode,
+		MinScore:   rag.DefaultHybridMinScore,
 		TopKBefore: rag.DefaultTopKBefore,
 		TopKAfter:  rag.DefaultTopKAfter,
 	}
@@ -55,6 +55,11 @@ type searchResult struct {
 	Query         string       `json:"query"`
 	OriginalQuery string       `json:"original_query,omitempty"`
 	Rewrite       *rag.Rewrite `json:"rewrite,omitempty"`
+	CitationHint  string       `json:"citation_hint,omitempty"`
+	Citations     string       `json:"citations,omitempty"`
+	Quotes        []rag.Quote  `json:"quotes"`
+	WeakContext   bool         `json:"weak_context,omitempty"`
+	Refusal       string       `json:"refusal,omitempty"`
 	Count         int          `json:"count"`
 	Hits          []rag.Hit    `json:"hits"`
 	Pipeline      any          `json:"pipeline,omitempty"`
@@ -115,7 +120,7 @@ func main() {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "rag_search",
 		Description: "Ищет по локальному индексу RAG. " +
-			"Возвращает top-k фрагментов с источником, страницей и заголовком. " +
+			"Возвращает top-k фрагментов, quotes и готовый citations (Источники + Цитаты). " +
 			"mode=vector — векторный поиск; mode=filter — top-50 кандидатов и отсечение по min_score; " +
 			"mode=lexical — BM25 по точным словам; mode=hybrid — vector + BM25 и RRF; " +
 			"mode=hybrid+filter — фильтр векторных кандидатов, затем vector + BM25 и RRF. " +
@@ -268,12 +273,33 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 	if err != nil {
 		return nil, searchResult{}, err
 	}
+	quotes := rag.BuildQuotes(effectiveQuery, hits, 0)
+	relevanceMin := cfg.MinScore
+	if args.MinScore > 0 {
+		relevanceMin = args.MinScore
+	}
+	weak := rag.WeakContext(hits, relevanceMin)
+	hint := "В финальном ответе после каждого факта ставь [1], [2] подряд без пропусков — номера из citations; список источников не дублируй."
+	if weak {
+		hint = "Контекст слабый: ответь ровно «Не знаю. Уточните вопрос.» и не добавляй источники."
+		// A refusal must not carry a citation block: there is no supported
+		// answer to cite.
+		quotes = nil
+	}
 	res := searchResult{
-		Query:    effectiveQuery,
-		Rewrite:  rewrite,
-		Count:    len(hits),
-		Hits:     trimHits(hits, 600),
-		Pipeline: stats,
+		Query:        effectiveQuery,
+		Rewrite:      rewrite,
+		CitationHint: hint,
+		Count:        len(hits),
+		Hits:         trimHits(hits, 600),
+		Quotes:       quotes,
+		Citations:    rag.FormatCitations(hits, quotes),
+		WeakContext:  weak,
+		Pipeline:     stats,
+	}
+	if weak {
+		res.Refusal = rag.RefusalText
+		res.Citations = ""
 	}
 	if rewrite != nil {
 		res.OriginalQuery = args.Query
@@ -297,8 +323,8 @@ func ragConfig(_ context.Context, _ *mcp.CallToolRequest, args configArgs) (*mcp
 	cfg := getSearchConfig()
 	if args.Reset {
 		cfg = ragConfigState{
-			Mode:       "vector",
-			MinScore:   rag.DefaultMinScore,
+			Mode:       rag.DefaultMode,
+			MinScore:   rag.DefaultHybridMinScore,
 			TopKBefore: rag.DefaultTopKBefore,
 			TopKAfter:  rag.DefaultTopKAfter,
 		}

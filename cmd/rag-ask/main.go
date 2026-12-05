@@ -18,7 +18,9 @@ type askOutput struct {
 	SearchQuery string       `json:"search_query,omitempty"`
 	Rewrite     *rag.Rewrite `json:"rewrite,omitempty"`
 	Answer      string       `json:"answer"`
+	Refused     bool         `json:"refused,omitempty"`
 	Sources     []rag.Hit    `json:"sources"`
+	Quotes      []rag.Quote  `json:"quotes"`
 	Pipeline    any          `json:"pipeline"`
 }
 
@@ -26,11 +28,12 @@ func main() {
 	log.SetFlags(0)
 	indexPath := flag.String("index", rag.DefaultIndexPath(), "путь к JSON-индексу")
 	question := flag.String("question", "", "вопрос по проиндексированным документам")
-	mode := flag.String("mode", "vector", "режим поиска: vector, filter, lexical, hybrid или hybrid+filter")
+	mode := flag.String("mode", rag.DefaultMode, "режим поиска: vector, filter, lexical, hybrid или hybrid+filter")
 	topK := flag.Int("top-k", rag.DefaultTopKAfter, "сколько чанков передать в контекст (алиас top-k-after)")
 	topKAfter := flag.Int("top-k-after", 0, "сколько чанков оставить после фильтра")
 	topKBefore := flag.Int("top-k-before", rag.DefaultTopKBefore, "сколько кандидатов взять до фильтра")
-	minScore := flag.Float64("min-score", rag.DefaultMinScore, "порог similarity для mode=filter")
+	minScore := flag.Float64("min-score", rag.DefaultHybridMinScore, "порог similarity для mode=filter и hybrid+filter")
+	minRelevance := flag.Float64("min-relevance", rag.DefaultMinRelevance, "ниже этого порога ответить «Не знаю» вместо генерации")
 	rewriteFlag := flag.Bool("rewrite", false, "переформулировать вопрос перед поиском")
 	model := flag.String("model", os.Getenv("LLM_MODEL"), "модель для ответа и rewrite")
 	flag.Parse()
@@ -114,7 +117,7 @@ func main() {
 		log.Fatalf("rag-ask: %v", err)
 	}
 
-	answerer := &rag.Answerer{Client: client, Model: *model}
+	answerer := &rag.Answerer{Client: client, Model: *model, MinRelevance: *minRelevance}
 	answer, err := answerer.AnswerHits(ctx, *question, hits)
 	if err != nil {
 		log.Fatalf("rag-ask: %v", err)
@@ -125,7 +128,9 @@ func main() {
 		SearchQuery: searchQuery,
 		Rewrite:     rewrite,
 		Answer:      answer.Text,
+		Refused:     answer.Refused,
 		Sources:     answer.Sources,
+		Quotes:      answer.Quotes,
 		Pipeline:    stats,
 	}, "", "  ")
 	if err != nil {

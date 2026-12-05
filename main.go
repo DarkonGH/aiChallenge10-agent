@@ -15,6 +15,7 @@ import (
 	"github.com/DarkonGH/aiChallenge10-agent/internal/llm"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/mcp"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/memory"
+	"github.com/DarkonGH/aiChallenge10-agent/internal/rag"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/readline"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/scheduler"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/task"
@@ -1034,6 +1035,104 @@ func (a *app) turnError(err error) {
 // ask has no fixed turn deadline: a schedule may legitimately run for hours.
 // Each HTTP call to the model still has its own client timeout, and Ctrl-C
 // cancels the turn and every scheduler derived from it.
+// toolCitations pulls the ready citation and quote fields out of a rag_search
+// tool result. The result arrives wrapped in an untrusted-output block and its
+// tail is often truncated inside the large hits array, so only the JSON prefix
+// up to "hits" is decoded.
+func toolCitations(content string) (string, []rag.Quote, bool, string) {
+	start := strings.Index(content, "{")
+	if start < 0 {
+		return "", nil, false, ""
+	}
+	prefix := content[start:]
+	if end := strings.Index(prefix, `,"hits"`); end >= 0 {
+		prefix = prefix[:end] + "}"
+	}
+	var tr struct {
+		Citations   string      `json:"citations"`
+		Quotes      []rag.Quote `json:"quotes"`
+		WeakContext bool        `json:"weak_context"`
+		Refusal     string      `json:"refusal"`
+	}
+	if json.Unmarshal([]byte(prefix), &tr) != nil {
+		return "", nil, false, ""
+	}
+	return tr.Citations, tr.Quotes, tr.WeakContext, tr.Refusal
+}
+
+func (a *app) ensureCitations(answer string) string {
+	if rag.IsRefusalAnswer(answer) {
+		return rag.StripCitationMarkers(rag.StripCitationBlock(answer))
+	}
+	if strings.Contains(answer, "Источники и цитаты:") || strings.Contains(answer, "Цитаты:") {
+		return answer
+	}
+	msgs := a.hist.Active()
+	start := 0
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i].Role == "user" {
+			start = i + 1
+			break
+		}
+	}
+
+	// The model often calls rag_search several times. Each result numbers its
+	// own quotes from [1], so taking only the latest result makes the block
+	// contradict the body. Collect every quote of this turn and remap each
+	// marker to the quote that actually supports its sentence.
+	var all []rag.Quote
+	seen := map[string]bool{}
+	lastCitations := ""
+	var lastQuotes []rag.Quote
+	sawResult, sawStrong := false, false
+	for i := len(msgs) - 1; i >= start; i-- {
+		citations, quotes, weak, refusal := toolCitations(msgs[i].Content)
+		if citations == "" && len(quotes) == 0 && !weak && refusal == "" {
+			continue
+		}
+		sawResult = true
+		if !weak {
+			sawStrong = true
+			if citations != "" && lastCitations == "" {
+				lastCitations = citations
+				lastQuotes = quotes
+			}
+		}
+		for _, q := range quotes {
+			id := q.ChunkID
+			if id == "" {
+				id = q.Source
+			}
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			all = append(all, q)
+		}
+	}
+	// Every search in this turn was a weak-context refusal. A refusal has no
+	// supported facts, so it must not carry a citation block.
+	if sawResult && !sawStrong {
+		return answer
+	}
+
+	nums := rag.CitationNumbers(answer)
+	picked := rag.SelectQuotesForAnswer(answer, all)
+	for n := range nums {
+		if _, ok := picked[n]; !ok && n >= 1 && n <= len(lastQuotes) {
+			picked[n] = lastQuotes[n-1]
+		}
+	}
+	if len(picked) > 0 {
+		answer, picked = rag.CompactCitationMap(answer, picked)
+		return answer + "\n\n" + rag.FormatCitationMap(picked)
+	}
+	if lastCitations != "" {
+		return answer + "\n\n" + lastCitations
+	}
+	return answer
+}
+
 func (a *app) ask(text string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -1061,9 +1160,14 @@ func (a *app) ask(text string) {
 			a.turnError(err)
 			return
 		}
+		base := answer
+		answer = a.ensureCitations(answer)
 		if !streamed {
 			fmt.Println()
 			fmt.Println(answer)
+		} else if answer != base && strings.HasPrefix(answer, base) {
+			fmt.Println()
+			fmt.Println(strings.TrimSpace(strings.TrimPrefix(answer, base)))
 		}
 		a.footer()
 		return
@@ -1099,9 +1203,14 @@ func (a *app) ask(text string) {
 		a.turnError(err)
 		return
 	}
+	base := answer
+	answer = a.ensureCitations(answer)
 	if !streamed {
 		fmt.Println()
 		fmt.Println(answer)
+	} else if answer != base && strings.HasPrefix(answer, base) {
+		fmt.Println()
+		fmt.Println(strings.TrimSpace(strings.TrimPrefix(answer, base)))
 	}
 	a.footer()
 }
