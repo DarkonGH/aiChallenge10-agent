@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -59,6 +60,12 @@ func SelectQuotesForAnswer(answer string, quotes []Quote) map[int]Quote {
 			if _, err := fmt.Sscanf(line[m[2]:m[3]], "%d", &n); err != nil || n < 1 {
 				continue
 			}
+			// A marker is normally introduced at the claim it supports. A
+			// repeated [3] in a summary sentence should not override the
+			// specific first occurrence.
+			if _, ok := selected[n]; ok {
+				continue
+			}
 			segment := sentenceBefore(line, m[0])
 			terms := uniqueTerms(tokenize(segment), len(unique))
 			if len(terms) == 0 {
@@ -98,6 +105,60 @@ func SelectQuotesForAnswer(answer string, quotes []Quote) map[int]Quote {
 
 // FormatCitationMap renders selected markers in numeric order. Numbers keep
 // their original meaning from the answer; no renumbering happens here.
+// CompactCitationMap renumbers only the markers that survived selection:
+// [1], [3] become [1], [2], and the same numbers are rewritten in the answer.
+// A source list with a hole looks like a lost citation even when it is not.
+func CompactCitationMap(answer string, selected map[int]Quote) (string, map[int]Quote) {
+	if len(selected) == 0 {
+		return answer, selected
+	}
+	nums := make([]int, 0, len(selected))
+	for n := range selected {
+		nums = append(nums, n)
+	}
+	sort.Ints(nums)
+	oldToNew := map[int]int{}
+	compact := make(map[int]Quote, len(selected))
+	chunkToNew := map[string]int{}
+	for _, old := range nums {
+		q := selected[old]
+		key := q.ChunkID
+		if key == "" {
+			key = q.Source + "\x00" + q.Text
+		}
+		if next, ok := chunkToNew[key]; ok {
+			// Two markers can point at the same chunk: keep one quote and
+			// make both markers refer to it.
+			oldToNew[old] = next
+			continue
+		}
+		next := len(compact) + 1
+		chunkToNew[key] = next
+		oldToNew[old] = next
+		compact[next] = q
+	}
+	answer = citationMarkerRE.ReplaceAllStringFunc(answer, func(marker string) string {
+		n, err := strconv.Atoi(marker[1 : len(marker)-1])
+		if err != nil {
+			return marker
+		}
+		if next, ok := oldToNew[n]; ok {
+			return fmt.Sprintf("[%d]", next)
+		}
+		return marker
+	})
+	for n := range compact {
+		token := fmt.Sprintf("[%d]", n)
+		answer = strings.ReplaceAll(answer, token+token, token)
+		// The model often writes "[1], [1]" after merging two facts from the
+		// same chunk; one marker is enough at the end of the sentence.
+		for _, sep := range []string{", ", " ", "; ", " / ", " - ", " – "} {
+			answer = strings.ReplaceAll(answer, token+sep+token, token)
+		}
+	}
+	return answer, compact
+}
+
 func FormatCitationMap(selected map[int]Quote) string {
 	if len(selected) == 0 {
 		return ""
@@ -129,6 +190,12 @@ func sentenceBefore(line string, pos int) string {
 			start = i + 1
 			break
 		}
+	}
+	// A line can contain several facts, each with its own marker:
+	// "... [4], а также ... [5]". For [5], only the text after [4] is its
+	// claim; otherwise the first fact's words dominate the match.
+	if idx := strings.LastIndex(line[:pos], "]"); idx >= 0 && idx+1 > start {
+		start = idx + 1
 	}
 	seg := strings.TrimSpace(line[start:pos])
 	if len(tokenize(seg)) < 2 {

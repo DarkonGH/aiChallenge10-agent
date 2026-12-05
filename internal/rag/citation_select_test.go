@@ -54,6 +54,44 @@ func TestSelectQuotesForAnswerQ10RealFragments(t *testing.T) {
 	}
 }
 
+func TestCompactCitationMap(t *testing.T) {
+	answer := "Первый факт [1], второй [3]."
+	text, picked := CompactCitationMap(answer, map[int]Quote{
+		1: {ChunkID: "a", Text: "one"},
+		3: {ChunkID: "c", Text: "three"},
+	})
+	if !strings.Contains(text, "[1]") || !strings.Contains(text, "[2]") || strings.Contains(text, "[3]") {
+		t.Fatalf("markers not compacted: %q", text)
+	}
+	if picked[1].ChunkID != "a" || picked[2].ChunkID != "c" {
+		t.Fatalf("map not compacted: %+v", picked)
+	}
+}
+
+func TestCompactCitationMapDedupesChunk(t *testing.T) {
+	answer := "Первый [1], второй [3]."
+	text, picked := CompactCitationMap(answer, map[int]Quote{
+		1: {ChunkID: "same", Text: "one"},
+		3: {ChunkID: "same", Text: "one"},
+	})
+	if len(picked) != 1 {
+		t.Fatalf("duplicate chunk not deduped: %+v", picked)
+	}
+	if strings.Contains(text, "[3]") || !strings.Contains(text, "[1]") {
+		t.Fatalf("markers not deduped: %q", text)
+	}
+}
+
+func TestCompactCitationMapCollapsesPunctuatedDuplicate(t *testing.T) {
+	text, _ := CompactCitationMap("Факт [1], [3].", map[int]Quote{
+		1: {ChunkID: "same", Text: "one"},
+		3: {ChunkID: "same", Text: "one"},
+	})
+	if text != "Факт [1]." {
+		t.Fatalf("duplicate not collapsed: %q", text)
+	}
+}
+
 func TestFormatCitationMapSorted(t *testing.T) {
 	got := FormatCitationMap(map[int]Quote{
 		2: {Source: "pdf", ChunkID: "b", Text: "second"},

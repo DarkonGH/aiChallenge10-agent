@@ -1039,26 +1039,31 @@ func (a *app) turnError(err error) {
 // tool result. The result arrives wrapped in an untrusted-output block and its
 // tail is often truncated inside the large hits array, so only the JSON prefix
 // up to "hits" is decoded.
-func toolCitations(content string) (string, []rag.Quote) {
+func toolCitations(content string) (string, []rag.Quote, bool, string) {
 	start := strings.Index(content, "{")
 	if start < 0 {
-		return "", nil
+		return "", nil, false, ""
 	}
 	prefix := content[start:]
 	if end := strings.Index(prefix, `,"hits"`); end >= 0 {
 		prefix = prefix[:end] + "}"
 	}
 	var tr struct {
-		Citations string      `json:"citations"`
-		Quotes    []rag.Quote `json:"quotes"`
+		Citations   string      `json:"citations"`
+		Quotes      []rag.Quote `json:"quotes"`
+		WeakContext bool        `json:"weak_context"`
+		Refusal     string      `json:"refusal"`
 	}
 	if json.Unmarshal([]byte(prefix), &tr) != nil {
-		return "", nil
+		return "", nil, false, ""
 	}
-	return tr.Citations, tr.Quotes
+	return tr.Citations, tr.Quotes, tr.WeakContext, tr.Refusal
 }
 
 func (a *app) ensureCitations(answer string) string {
+	if rag.IsRefusalAnswer(answer) {
+		return rag.StripCitationMarkers(rag.StripCitationBlock(answer))
+	}
 	if strings.Contains(answer, "Источники и цитаты:") || strings.Contains(answer, "Цитаты:") {
 		return answer
 	}
@@ -1079,11 +1084,19 @@ func (a *app) ensureCitations(answer string) string {
 	seen := map[string]bool{}
 	lastCitations := ""
 	var lastQuotes []rag.Quote
+	sawResult, sawStrong := false, false
 	for i := len(msgs) - 1; i >= start; i-- {
-		citations, quotes := toolCitations(msgs[i].Content)
-		if citations != "" && lastCitations == "" {
-			lastCitations = citations
-			lastQuotes = quotes
+		citations, quotes, weak, refusal := toolCitations(msgs[i].Content)
+		if citations == "" && len(quotes) == 0 && !weak && refusal == "" {
+			continue
+		}
+		sawResult = true
+		if !weak {
+			sawStrong = true
+			if citations != "" && lastCitations == "" {
+				lastCitations = citations
+				lastQuotes = quotes
+			}
 		}
 		for _, q := range quotes {
 			id := q.ChunkID
@@ -1097,6 +1110,11 @@ func (a *app) ensureCitations(answer string) string {
 			all = append(all, q)
 		}
 	}
+	// Every search in this turn was a weak-context refusal. A refusal has no
+	// supported facts, so it must not carry a citation block.
+	if sawResult && !sawStrong {
+		return answer
+	}
 
 	nums := rag.CitationNumbers(answer)
 	picked := rag.SelectQuotesForAnswer(answer, all)
@@ -1106,6 +1124,7 @@ func (a *app) ensureCitations(answer string) string {
 		}
 	}
 	if len(picked) > 0 {
+		answer, picked = rag.CompactCitationMap(answer, picked)
 		return answer + "\n\n" + rag.FormatCitationMap(picked)
 	}
 	if lastCitations != "" {
@@ -1146,7 +1165,7 @@ func (a *app) ask(text string) {
 		if !streamed {
 			fmt.Println()
 			fmt.Println(answer)
-		} else if answer != base {
+		} else if answer != base && strings.HasPrefix(answer, base) {
 			fmt.Println()
 			fmt.Println(strings.TrimSpace(strings.TrimPrefix(answer, base)))
 		}
@@ -1189,7 +1208,7 @@ func (a *app) ask(text string) {
 	if !streamed {
 		fmt.Println()
 		fmt.Println(answer)
-	} else if answer != base {
+	} else if answer != base && strings.HasPrefix(answer, base) {
 		fmt.Println()
 		fmt.Println(strings.TrimSpace(strings.TrimPrefix(answer, base)))
 	}

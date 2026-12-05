@@ -108,6 +108,8 @@ def main() -> None:
     print(f"цитат всего:           {total_quotes}")
     print(f"цитат найдено дословно:{found}")
     print(f"цитат не найдено:      {missing}")
+    if total_quotes:
+        print(f"доля не найденных:     {missing / total_quotes:.1%}")
     print(f"минимальный лексический overlap: {min_overlap:.3f}")
     print()
     print("Смысл: overlap — только доля слов цитаты, встречающихся в теле ответа;")

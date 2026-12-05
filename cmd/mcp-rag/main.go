@@ -58,6 +58,8 @@ type searchResult struct {
 	CitationHint  string       `json:"citation_hint,omitempty"`
 	Citations     string       `json:"citations,omitempty"`
 	Quotes        []rag.Quote  `json:"quotes"`
+	WeakContext   bool         `json:"weak_context,omitempty"`
+	Refusal       string       `json:"refusal,omitempty"`
 	Count         int          `json:"count"`
 	Hits          []rag.Hit    `json:"hits"`
 	Pipeline      any          `json:"pipeline,omitempty"`
@@ -272,15 +274,32 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 		return nil, searchResult{}, err
 	}
 	quotes := rag.BuildQuotes(effectiveQuery, hits, 0)
+	relevanceMin := cfg.MinScore
+	if args.MinScore > 0 {
+		relevanceMin = args.MinScore
+	}
+	weak := rag.WeakContext(hits, relevanceMin)
+	hint := "В финальном ответе после каждого факта ставь [1], [2] подряд без пропусков — номера из citations; список источников не дублируй."
+	if weak {
+		hint = "Контекст слабый: ответь ровно «Не знаю. Уточните вопрос.» и не добавляй источники."
+		// A refusal must not carry a citation block: there is no supported
+		// answer to cite.
+		quotes = nil
+	}
 	res := searchResult{
 		Query:        effectiveQuery,
 		Rewrite:      rewrite,
-		CitationHint: "В финальном ответе после каждого факта ставь [1], [2] подряд без пропусков — номера из citations; список источников не дублируй.",
+		CitationHint: hint,
 		Count:        len(hits),
 		Hits:         trimHits(hits, 600),
 		Quotes:       quotes,
 		Citations:    rag.FormatCitations(hits, quotes),
+		WeakContext:  weak,
 		Pipeline:     stats,
+	}
+	if weak {
+		res.Refusal = rag.RefusalText
+		res.Citations = ""
 	}
 	if rewrite != nil {
 		res.OriginalQuery = args.Query

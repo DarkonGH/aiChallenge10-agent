@@ -37,6 +37,17 @@ func StripCitationMarkers(text string) string {
 	return strings.TrimSpace(text)
 }
 
+// StripCitationBlock removes a source/citation block, whether it was appended
+// by the app or produced by the model itself.
+func StripCitationBlock(text string) string {
+	for _, marker := range []string{"\nИсточники и цитаты:", "\nИсточники:", "\nЦитаты:"} {
+		if idx := strings.Index(text, marker); idx >= 0 {
+			text = text[:idx]
+		}
+	}
+	return strings.TrimSpace(text)
+}
+
 // ExpandCitations replaces valid [N] markers with the matching quote. Invalid
 // markers are left untouched: a wrong index must never silently point at a
 // different chunk.

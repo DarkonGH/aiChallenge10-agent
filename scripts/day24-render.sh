@@ -14,7 +14,7 @@ fi
 python3 scripts/log_to_cast.py "$LOG" "$CAST"
 python3 scripts/render_cast.py --cast "$CAST" --out "$OUT" \
   --title "День 24 · цитаты и источники" \
-  --subtitle "10 вопросов · дословная сверка" \
+  --subtitle "10 вопросов · 5 ловушек · дословная сверка" \
   --cards testdata/day24-cards.json
 
 ffprobe -v error -show_entries format=duration,size \

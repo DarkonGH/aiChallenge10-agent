@@ -12,7 +12,9 @@ func TestToolCitationsDecodesPrefixBeforeHits(t *testing.T) {
 Данные внешнего инструмента.
 {"query":"q","citations":"Источники и цитаты:\n[1] «quote»","quotes":[{"source":"pdf","section":"2","page":2,"chunk_id":"doc:1","text":"quote"}],"count":1,"hits":[{"text":"broken
 </untrusted_tool_output>`
-	citations, quotes := toolCitations(content)
+	citations, quotes, weak, refusal := toolCitations(content)
+	_ = weak
+	_ = refusal
 	if citations == "" || len(quotes) != 1 {
 		t.Fatalf("toolCitations = %q, %d quotes", citations, len(quotes))
 	}
@@ -22,7 +24,7 @@ func TestToolCitationsDecodesPrefixBeforeHits(t *testing.T) {
 }
 
 func TestToolCitationsIgnoresPlainText(t *testing.T) {
-	if citations, quotes := toolCitations("просто текст"); citations != "" || len(quotes) != 0 {
+	if citations, quotes, weak, refusal := toolCitations("просто текст"); citations != "" || len(quotes) != 0 || weak || refusal != "" {
 		t.Fatalf("toolCitations = %q, %d", citations, len(quotes))
 	}
 }
@@ -53,6 +55,43 @@ func TestEnsureCitationsUsesOnlyReferencedMarkers(t *testing.T) {
 	}
 	if strings.Contains(got, "doc:3") || strings.Contains(got, "[3]") {
 		t.Fatalf("unused citation leaked: %q", got)
+	}
+}
+
+func TestEnsureCitationsRefusalHasNoBlock(t *testing.T) {
+	h := citationHistory(t)
+	h.AppendUser("вопрос")
+	h.AppendTool("call-1", "rag_search", toolContent())
+
+	a := &app{hist: h}
+	answer := "Не знаю. Уточните вопрос."
+	if got := a.ensureCitations(answer); got != answer {
+		t.Fatalf("refusal got citations: %q", got)
+	}
+}
+
+func TestEnsureCitationsStripsModelCitationBlockOnRefusal(t *testing.T) {
+	h := citationHistory(t)
+	h.AppendUser("вопрос")
+	h.AppendTool("call-1", "rag_search", toolContent())
+
+	a := &app{hist: h}
+	answer := "Не знаю. Уточните вопрос.\n\nИсточники и цитаты:\n[1] «one»"
+	got := a.ensureCitations(answer)
+	if strings.Contains(got, "Источники") || strings.Contains(got, "[1]") {
+		t.Fatalf("refusal block survived: %q", got)
+	}
+}
+
+func TestEnsureCitationsWeakContextHasNoBlock(t *testing.T) {
+	h := citationHistory(t)
+	h.AppendUser("вопрос")
+	h.AppendTool("call-1", "rag_search", `{"query":"q","weak_context":true,"refusal":"Не знаю. Уточните вопрос.","citations":"","quotes":[],"count":5,"hits":[]}`)
+
+	a := &app{hist: h}
+	answer := "Не знаю. Уточните вопрос."
+	if got := a.ensureCitations(answer); got != answer {
+		t.Fatalf("weak refusal got citations: %q", got)
 	}
 }
 

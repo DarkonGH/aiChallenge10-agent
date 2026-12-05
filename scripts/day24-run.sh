@@ -29,7 +29,12 @@ for q in qs:
         "-top-k-before", "50",
         "-top-k", "5",
     ]
-    p = subprocess.run(cmd, cwd=root, capture_output=True, text=True, env=os.environ)
+    p = None
+    for attempt in range(3):
+        p = subprocess.run(cmd, cwd=root, capture_output=True, text=True, env=os.environ)
+        if p.returncode == 0:
+            break
+        print(f"Q{q.get('id')}: retry {attempt + 1}/3", file=sys.stderr)
     rec = {
         "id": q.get("id"), "question": q["question"],
         "expected": q.get("expected"), "section": q.get("section"),

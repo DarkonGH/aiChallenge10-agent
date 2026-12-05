@@ -1,0 +1,134 @@
+rag_search(
+  query="Какие три разновидности свинцово-кислотных аккумуляторов описаны в документе?",
+  mode="hybrid+filter",
+  rewrite=true,
+  min_score=0.60,
+  top_k_before=50,
+  top_k=5
+)
+
+rag_search(
+  query="Какое номинальное напряжение имеет стандартная автомобильная свинцово-кислотная батарея и сколько в ней элементов?",
+  mode="hybrid+filter",
+  rewrite=true,
+  min_score=0.60,
+  top_k_before=50,
+  top_k=5
+)
+
+rag_search(
+  query="Чем опасен глубокий переразряд свинцово-кислотного аккумулятора?",
+  mode="hybrid+filter",
+  rewrite=true,
+  min_score=0.60,
+  top_k_before=50,
+  top_k=5
+)
+
+rag_search(
+  query="Почему свинцово-кальциевые аккумуляторы требуют более высокого зарядного напряжения?",
+  mode="hybrid+filter",
+  rewrite=true,
+  min_score=0.60,
+  top_k_before=50,
+  top_k=5
+)
+
+rag_search(
+  query="Чем гелевый аккумулятор отличается от обычного свинцово-кислотного?",
+  mode="hybrid+filter",
+  rewrite=true,
+  min_score=0.60,
+  top_k_before=50,
+  top_k=5
+)
+
+rag_search(
+  query="Как правильно хранить свинцово-кислотный аккумулятор?",
+  mode="hybrid+filter",
+  rewrite=true,
+  min_score=0.60,
+  top_k_before=50,
+  top_k=5
+)
+
+rag_search(
+  query="Что такое сульфатация пластин и почему она мешает заряду?",
+  mode="hybrid+filter",
+  rewrite=true,
+  min_score=0.60,
+  top_k_before=50,
+  top_k=5
+)
+
+rag_search(
+  query="Почему в свинцово-сурьмянистых аккумуляторах приходится чаще доливать воду?",
+  mode="hybrid+filter",
+  rewrite=true,
+  min_score=0.60,
+  top_k_before=50,
+  top_k=5
+)
+
+rag_search(
+  query="Что такое AGM-аккумулятор и где в нём находится электролит?",
+  mode="hybrid+filter",
+  rewrite=true,
+  min_score=0.60,
+  top_k_before=50,
+  top_k=5
+)
+
+rag_search(
+  query="Какие меры безопасности важны при обслуживании свинцово-кислотных аккумуляторов?",
+  mode="hybrid+filter",
+  rewrite=true,
+  min_score=0.60,
+  top_k_before=50,
+  top_k=5
+)
+
+rag_search(
+  query="Какая розничная цена свинцово-кислотного аккумулятора 60 Ач в Москве?",
+  mode="hybrid+filter",
+  rewrite=true,
+  min_score=0.60,
+  top_k_before=50,
+  top_k=5
+)
+
+rag_search(
+  query="Какой срок гарантии производитель даёт на аккумуляторы Tudor?",
+  mode="hybrid+filter",
+  rewrite=true,
+  min_score=0.60,
+  top_k_before=50,
+  top_k=5
+)
+
+rag_search(
+  query="При какой температуре замерзает электролит плотностью 1,25 г/см³?",
+  mode="hybrid+filter",
+  rewrite=true,
+  min_score=0.60,
+  top_k_before=50,
+  top_k=5
+)
+
+rag_search(
+  query="Какой КПД у зарядного устройства для свинцово-кислотных аккумуляторов?",
+  mode="hybrid+filter",
+  rewrite=true,
+  min_score=0.60,
+  top_k_before=50,
+  top_k=5
+)
+
+rag_search(
+  query="Можно ли сливать электролит свинцового аккумулятора в городскую канализацию?",
+  mode="hybrid+filter",
+  rewrite=true,
+  min_score=0.60,
+  top_k_before=50,
+  top_k=5
+)
