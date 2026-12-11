@@ -46,6 +46,36 @@ type StructuredChat interface {
 	Configured() bool
 }
 
+// OpenAIStructuredClient adapts the cloud ChatClient to StructuredChat so the
+// same JSON schema, citation validator and retry loop can be used for both
+// local Ollama and the cloud baseline.
+type OpenAIStructuredClient struct {
+	Client *llm.ChatClient
+}
+
+func (c OpenAIStructuredClient) Configured() bool {
+	return c.Client != nil && c.Client.Configured()
+}
+
+func (c OpenAIStructuredClient) Chat(ctx context.Context, model string, messages []llm.Message, opts llm.OllamaOptions) (*llm.OllamaResponse, error) {
+	resp, err := c.Client.ChatJSON(ctx, model, messages, opts.Format, opts.Temperature)
+	if err != nil {
+		return nil, err
+	}
+	done := resp.FinishReason
+	if done == "" {
+		done = "stop"
+	}
+	return &llm.OllamaResponse{
+		Content:         resp.Content,
+		DoneReason:      done,
+		PromptEvalCount: resp.Usage.PromptTokens,
+		EvalCount:       resp.Usage.CompletionTokens,
+		TotalDuration:   resp.Elapsed,
+		EvalDuration:    resp.Elapsed,
+	}, nil
+}
+
 // StructuredAnswerer asks a local model for a schema-constrained answer and
 // validates every citation before it reaches the user.
 type StructuredAnswerer struct {

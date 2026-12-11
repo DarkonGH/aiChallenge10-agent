@@ -709,3 +709,19 @@ python3 scripts/day28-format-report.py
 Отчёт: `results/day28/format-report.md`. Он считает ретраи отдельно по
 10 control-вопросам: schema OK, ответы с первого раза, вопросы с ретраями,
 общее число ретраев и максимум на вопрос.
+
+### Сравнение с облаком
+
+Тот же retrieval, схема и валидатор можно прогнать через облачный
+OpenAI-совместимый endpoint:
+
+```bash
+./scripts/day28-cloud.sh
+python3 scripts/day28-cloud-report.py
+```
+
+Скрипт берёт `LLM_BASE_URL`, `OPENAI_API_KEY`, `LLM_MODEL` и
+`LLM_EXTRA_HEADERS` из `~/.env`. Для reasoning-модели лимит ответа
+поднят до 8192 токенов, иначе рассуждения съедают весь бюджет. Отчёт:
+`results/day28/cloud-report.md`; сводная таблица — в
+`results/day28/local-report.md`, раздел 7.

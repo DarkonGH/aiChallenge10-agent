@@ -125,6 +125,48 @@ func TestRequestHookChat(t *testing.T) {
 	}
 }
 
+func TestChatJSONSendsSchemaAndFallsBack(t *testing.T) {
+	var formats []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req ChatRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Errorf("decode: %v", err)
+			return
+		}
+		format, _ := req.ResponseFormat.(map[string]any)
+		formats = append(formats, format)
+		if len(formats) == 1 {
+			http.Error(w, `{"error":"response_format json_schema unsupported"}`, http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []any{map[string]any{
+				"message":       map[string]any{"role": "assistant", "content": `{"refused":true,"answer":"Не знаю.","citations":[]}`},
+				"finish_reason": "stop",
+			}},
+			"usage": map[string]any{"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+		})
+	}))
+	defer srv.Close()
+
+	client := newTestClient(srv)
+	resp, err := client.ChatJSON(context.Background(), "m",
+		[]Message{{Role: "user", Content: "вопрос"}},
+		map[string]any{"type": "object"}, 0)
+	if err != nil {
+		t.Fatalf("ChatJSON: %v", err)
+	}
+	if len(formats) != 2 {
+		t.Fatalf("calls = %d, want 2", len(formats))
+	}
+	if formats[0]["type"] != "json_schema" || formats[1]["type"] != "json_object" {
+		t.Fatalf("formats = %#v", formats)
+	}
+	if resp.Content == "" || resp.Usage.PromptTokens != 10 || resp.Usage.CompletionTokens != 5 {
+		t.Fatalf("response = %#v", resp)
+	}
+}
+
 func TestRequestHookStream(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")

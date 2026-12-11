@@ -1,0 +1,27 @@
+1   control schema=true  retries=1 correct=true  refused=false prompt=2240
+2   control schema=true  retries=0 correct=true  refused=false prompt=2179
+3   control schema=true  retries=1 correct=false refused=false prompt=2380
+4   control schema=true  retries=0 correct=true  refused=false prompt=2272
+5   control schema=true  retries=0 correct=true  refused=false prompt=2457
+6   control schema=true  retries=0 correct=false refused=false prompt=2269
+7   control schema=true  retries=0 correct=true  refused=false prompt=2489
+8   control schema=true  retries=0 correct=true  refused=false prompt=2455
+9   control schema=true  retries=0 correct=true  refused=false prompt=2463
+10  control schema=true  retries=0 correct=false refused=false prompt=2467
+T1  trap    schema=true  retries=0 correct=false refused=true  prompt=2159
+T2  trap    schema=true  retries=0 correct=false refused=true  prompt=2397
+T3  trap    schema=true  retries=0 correct=false refused=true  prompt=2406
+T4  trap    schema=true  retries=0 correct=false refused=true  prompt=2393
+T5  trap    schema=true  retries=0 correct=false refused=true  prompt=2500
+
+отчёт: results/day28/cloud.json
+
+opencode-go/deepseek-v4.1-flash · openai
+control:          7/10 верных, отказов 0
+traps:            exact 5, explicit 0, invented 0
+schema:           ok 15, failed 0, с ретраями 2
+retries:          всего 2, максимум 1
+format control:   generated 10/10, schema ok 10/10, с первого раза 8/10, с ретраями 2/10, ретраев 2, max 1
+speed:            avg 24719 ms, median 9781 ms, max 115458 ms, avg 81.2 tok/s
+context:          max prompt 2500, avg prompt 2368, avg completion 1668, truncated 0
+context mode:     full, chunks 75, chars 71479/71479 (100%), window 3, chunk max 600, total max 2500

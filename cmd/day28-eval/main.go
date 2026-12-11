@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -61,6 +62,9 @@ type Result struct {
 	Truncated             bool                     `json:"truncated"`
 	DoneReason            string                   `json:"done_reason,omitempty"`
 	ElapsedMS             int64                    `json:"elapsed_ms"`
+	TotalDurationMS       int64                    `json:"total_duration_ms,omitempty"`
+	EvalDurationMS        int64                    `json:"eval_duration_ms,omitempty"`
+	TokPerSec             float64                  `json:"tok_per_sec,omitempty"`
 	Error                 string                   `json:"error,omitempty"`
 	RetryReasons          []string                 `json:"retry_reasons,omitempty"`
 	Hits                  []HitSummary             `json:"hits"`
@@ -97,6 +101,10 @@ type Summary struct {
 	PromptTokensMax      int     `json:"prompt_tokens_max"`
 	PromptTokensAvg      float64 `json:"prompt_tokens_avg"`
 	CompletionTokensAvg  float64 `json:"completion_tokens_avg"`
+	ElapsedAvgMS         float64 `json:"elapsed_avg_ms"`
+	ElapsedMedianMS      float64 `json:"elapsed_median_ms"`
+	ElapsedMaxMS         int64   `json:"elapsed_max_ms"`
+	TokPerSecAvg         float64 `json:"tok_per_sec_avg"`
 	Temperature          float64 `json:"temperature"`
 	Seed                 int     `json:"seed"`
 	NumPredict           int     `json:"num_predict"`
@@ -120,7 +128,7 @@ func main() {
 	indexPath := flag.String("index", defaultIndexPath(), "путь к JSON-индексу")
 	questionsPath := flag.String("questions", "testdata/day28-questions-15.json", "вопросы control+trap")
 	model := flag.String("model", "qwen2.5:7b", "локальная модель Ollama")
-	provider := flag.String("provider", "ollama", "провайдер генерации (пока только ollama)")
+	provider := flag.String("provider", "ollama", "провайдер генерации: ollama или openai")
 	topK := flag.Int("top-k", rag.DefaultTopKAfter, "сколько чанков передать в контекст")
 	topKBefore := flag.Int("top-k-before", rag.DefaultTopKBefore, "сколько кандидатов взять до фильтра")
 	minScore := flag.Float64("min-score", rag.DefaultHybridMinScore, "порог vector score для hybrid+filter")
@@ -136,8 +144,11 @@ func main() {
 	outPath := flag.String("out", "", "куда сохранить JSON-отчёт")
 	flag.Parse()
 
-	if strings.ToLower(strings.TrimSpace(*provider)) != "ollama" {
-		log.Fatalf("day28-eval: в этом этапе поддерживается только provider=ollama, получено %q", *provider)
+	providerName := strings.ToLower(strings.TrimSpace(*provider))
+	switch providerName {
+	case "ollama", "openai":
+	default:
+		log.Fatalf("day28-eval: неизвестный provider %q (ollama или openai)", *provider)
 	}
 	contextMode, err := rag.ParseContextMode(*contextModeFlag)
 	if err != nil {
@@ -156,16 +167,35 @@ func main() {
 	}
 
 	ctx := context.Background()
-	client := llm.NewOllamaClient()
-	if !client.Configured() {
-		log.Fatal("day28-eval: Ollama недоступна")
+	var structuredClient rag.StructuredChat
+	switch providerName {
+	case "ollama":
+		client := llm.NewOllamaClient()
+		if !client.Configured() {
+			log.Fatal("day28-eval: Ollama недоступна")
+		}
+		if err := client.CheckModel(ctx, *model); err != nil {
+			log.Fatalf("day28-eval: %v", err)
+		}
+		structuredClient = client
+	case "openai":
+		chat := llm.NewChatClient()
+		if !chat.Configured() {
+			log.Fatal("day28-eval: нужны LLM_BASE_URL и OPENAI_API_KEY")
+		}
+		chat.SetMaxTokens(*numPredict)
+		structuredClient = rag.OpenAIStructuredClient{Client: chat}
 	}
-	if err := client.CheckModel(ctx, *model); err != nil {
-		log.Fatalf("day28-eval: %v", err)
+
+	// num_ctx is an Ollama knob. For the cloud provider the same number would
+	// make headroom/truncated meaningless, so keep it only for diagnostics.
+	contextLimit := *numCtx
+	if providerName == "openai" {
+		contextLimit = 0
 	}
 
 	answerer := &rag.StructuredAnswerer{
-		Client:       client,
+		Client:       structuredClient,
 		Model:        *model,
 		MinRelevance: rag.DefaultMinRelevance,
 		NumCtx:       *numCtx,
@@ -182,7 +212,7 @@ func main() {
 		MaxTotalChars: *maxTotalChars,
 	}
 	for _, q := range questions {
-		res := runOne(ctx, idx, answerer, q, *topK, *topKBefore, *minScore, *numCtx, contextOpts)
+		res := runOne(ctx, idx, answerer, q, *topK, *topKBefore, *minScore, contextLimit, contextOpts)
 		results = append(results, res)
 		tag := q.Kind
 		if tag == "" {
@@ -192,7 +222,7 @@ func main() {
 			q.ID, tag, res.SchemaOK, res.Retries, res.Correct, res.Refused, res.PromptTokens)
 	}
 
-	summary := summarize(*model, *provider, string(contextMode), *contextWindow, *maxChunkChars, *maxTotalChars, results)
+	summary := summarize(*model, providerName, string(contextMode), *contextWindow, *maxChunkChars, *maxTotalChars, results)
 	summary.Temperature = *temperature
 	summary.Seed = *seed
 	summary.NumPredict = *numPredict
@@ -269,12 +299,18 @@ func runOne(ctx context.Context, idx *rag.Index, answerer *rag.StructuredAnswere
 	res.DoneReason = answer.DoneReason
 	res.Error = answer.Error
 	res.RetryReasons = answer.RetryReasons
-	res.Headroom = numCtx - answer.PromptTokens - answer.CompletionTokens
-	if res.Headroom < 0 {
-		res.Headroom = 0
+	res.TotalDurationMS = answer.TotalDurationMS
+	res.EvalDurationMS = answer.EvalDurationMS
+	if res.ElapsedMS > 0 {
+		res.TokPerSec = float64(res.TotalCompletionTokens) / (float64(res.ElapsedMS) / 1000)
 	}
-	res.Truncated = answer.DoneReason == "length" ||
-		(answer.PromptTokens > 0 && answer.PromptTokens+answer.CompletionTokens >= numCtx)
+	if numCtx > 0 {
+		res.Headroom = numCtx - answer.PromptTokens - answer.CompletionTokens
+		if res.Headroom < 0 {
+			res.Headroom = 0
+		}
+	}
+	res.Truncated = answer.DoneReason == "length"
 	if res.Kind == "trap" {
 		res.TrapClass = classifyTrap(answer.Text)
 	} else {
@@ -315,6 +351,8 @@ func summarize(model, provider, contextMode string, contextWindow, maxChunkChars
 		MaxTotalChars: maxTotalChars,
 	}
 	var promptSum, completionSum, promptN int
+	var elapsed []int64
+	var tps []float64
 	for _, r := range results {
 		switch r.Kind {
 		case "trap":
@@ -379,12 +417,38 @@ func summarize(model, provider, contextMode string, contextWindow, maxChunkChars
 				s.PromptTokensMax = r.PromptTokens
 			}
 		}
+		if r.ElapsedMS > 0 {
+			elapsed = append(elapsed, r.ElapsedMS)
+		}
+		if r.TokPerSec > 0 {
+			tps = append(tps, r.TokPerSec)
+		}
 		s.OriginalContextChars += r.OriginalContextChars
 		s.ContextChars += r.ContextChars
 		s.ContextChunks += r.ContextChunks
 	}
 	if s.OriginalContextChars > 0 {
 		s.CompressionRatio = float64(s.ContextChars) / float64(s.OriginalContextChars)
+	}
+	if len(elapsed) > 0 {
+		sort.Slice(elapsed, func(i, j int) bool { return elapsed[i] < elapsed[j] })
+		var sum int64
+		for _, v := range elapsed {
+			sum += v
+		}
+		s.ElapsedAvgMS = float64(sum) / float64(len(elapsed))
+		s.ElapsedMedianMS = float64(elapsed[len(elapsed)/2])
+		if len(elapsed)%2 == 0 {
+			s.ElapsedMedianMS = float64(elapsed[len(elapsed)/2-1]+elapsed[len(elapsed)/2]) / 2
+		}
+		s.ElapsedMaxMS = elapsed[len(elapsed)-1]
+	}
+	if len(tps) > 0 {
+		var sum float64
+		for _, v := range tps {
+			sum += v
+		}
+		s.TokPerSecAvg = sum / float64(len(tps))
 	}
 	if promptN > 0 {
 		s.PromptTokensAvg = float64(promptSum) / float64(promptN)
@@ -404,6 +468,8 @@ func printSummary(s Summary) {
 		s.ControlGenerated, s.Controls, s.ControlSchemaOK, s.ControlGenerated,
 		s.ControlFirstPass, s.ControlGenerated, s.ControlRetried, s.ControlGenerated,
 		s.ControlTotalRetries, s.ControlMaxRetries)
+	fmt.Printf("speed:            avg %.0f ms, median %.0f ms, max %d ms, avg %.1f tok/s\n",
+		s.ElapsedAvgMS, s.ElapsedMedianMS, s.ElapsedMaxMS, s.TokPerSecAvg)
 	fmt.Printf("context:          max prompt %d, avg prompt %.0f, avg completion %.0f, truncated %d\n",
 		s.PromptTokensMax, s.PromptTokensAvg, s.CompletionTokensAvg, s.Truncated)
 	fmt.Printf("context mode:     %s, chunks %d, chars %d/%d (%.0f%%), window %d, chunk max %d, total max %d\n",
