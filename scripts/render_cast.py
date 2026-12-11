@@ -283,10 +283,13 @@ def main():
     ap.add_argument("--no-cards", action="store_true")
     ap.add_argument("--cards", default="", help="JSON с карточками результатов вместо стандартных дня 11")
     ap.add_argument("--hold", type=float, default=1.5, help="сколько секунд держать последний кадр")
+    ap.add_argument("--pace", type=float, default=1.0, help="множитель темпа терминального лога")
     args = ap.parse_args()
 
     header, snaps = snapshots(args.cast)
     times = video_times(snaps)
+    if args.pace != 1.0:
+        times = [t * args.pace for t in times]
     width = header["width"] * 9 + 2 * PAD
     height = header["height"] * LINE_H + 2 * PAD
     width += width % 2

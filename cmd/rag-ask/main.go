@@ -14,14 +14,37 @@ import (
 )
 
 type askOutput struct {
-	Question    string       `json:"question"`
-	SearchQuery string       `json:"search_query,omitempty"`
-	Rewrite     *rag.Rewrite `json:"rewrite,omitempty"`
-	Answer      string       `json:"answer"`
-	Refused     bool         `json:"refused,omitempty"`
-	Sources     []rag.Hit    `json:"sources"`
-	Quotes      []rag.Quote  `json:"quotes"`
-	Pipeline    any          `json:"pipeline"`
+	Question    string         `json:"question"`
+	SearchQuery string         `json:"search_query,omitempty"`
+	Rewrite     *rag.Rewrite   `json:"rewrite,omitempty"`
+	Answer      string         `json:"answer"`
+	Refused     bool           `json:"refused,omitempty"`
+	Sources     []rag.Hit      `json:"sources"`
+	Quotes      []rag.Quote    `json:"quotes"`
+	Pipeline    any            `json:"pipeline"`
+	Provider    string         `json:"provider,omitempty"`
+	Structured  *askStructured `json:"structured,omitempty"`
+	Context     *askContext    `json:"context,omitempty"`
+}
+
+type askContext struct {
+	Mode          string                  `json:"mode"`
+	Chunks        int                     `json:"chunks"`
+	OriginalChars int                     `json:"original_chars"`
+	ContextChars  int                     `json:"context_chars"`
+	Stats         []rag.ChunkContextStats `json:"stats,omitempty"`
+}
+
+type askStructured struct {
+	SchemaOK         bool                     `json:"schema_ok"`
+	Attempts         int                      `json:"attempts"`
+	Retries          int                      `json:"retries"`
+	NumCalls         int                      `json:"num_calls"`
+	Citations        []rag.StructuredCitation `json:"citations,omitempty"`
+	PromptTokens     int                      `json:"prompt_tokens"`
+	CompletionTokens int                      `json:"completion_tokens"`
+	DoneReason       string                   `json:"done_reason,omitempty"`
+	Error            string                   `json:"error,omitempty"`
 }
 
 func main() {
@@ -36,6 +59,17 @@ func main() {
 	minRelevance := flag.Float64("min-relevance", rag.DefaultMinRelevance, "ниже этого порога ответить «Не знаю» вместо генерации")
 	rewriteFlag := flag.Bool("rewrite", false, "переформулировать вопрос перед поиском")
 	model := flag.String("model", os.Getenv("LLM_MODEL"), "модель для ответа и rewrite")
+	provider := flag.String("provider", "openai", "провайдер генерации: openai или ollama")
+	structured := flag.Bool("structured", false, "строгая JSON-схема и валидация (для ollama)")
+	numCtx := flag.Int("num-ctx", 4096, "размер контекста Ollama")
+	numPredict := flag.Int("num-predict", 768, "максимум токенов ответа Ollama")
+	temperature := flag.Float64("temperature", 0, "температура генерации; 0 для воспроизводимого ответа")
+	seed := flag.Int("seed", 42, "seed Ollama; 0 — не передавать")
+	schemaRetries := flag.Int("schema-retries", 2, "сколько раз перезапрашивать при невалидном JSON")
+	contextModeFlag := flag.String("context-mode", string(rag.ContextFull), "стратегия контекста: full, window, summary, facts")
+	contextWindow := flag.Int("context-window", 3, "сколько чанков оставить в режиме window")
+	maxChunkChars := flag.Int("max-chunk-chars", 600, "бюджет символов на чанк в режиме summary")
+	maxTotalChars := flag.Int("max-total-chars", 1800, "общий бюджет символов в режиме facts")
 	flag.Parse()
 
 	if *question == "" {
@@ -44,12 +78,22 @@ func main() {
 	if *model == "" {
 		log.Fatal("rag-ask: нужен -model или LLM_MODEL")
 	}
+	providerName := strings.ToLower(strings.TrimSpace(*provider))
+	switch providerName {
+	case "openai", "ollama":
+	default:
+		log.Fatalf("rag-ask: неизвестный провайдер %q (openai или ollama)", *provider)
+	}
 
 	modeName := strings.ToLower(strings.TrimSpace(*mode))
 	switch modeName {
 	case "vector", "filter", "lexical", "hybrid", "hybrid+filter":
 	default:
 		log.Fatalf("rag-ask: неизвестный режим %q (vector, filter, lexical, hybrid или hybrid+filter)", *mode)
+	}
+	contextMode, err := rag.ParseContextMode(*contextModeFlag)
+	if err != nil {
+		log.Fatalf("rag-ask: %v", err)
 	}
 	after := *topKAfter
 	if after <= 0 {
@@ -67,11 +111,29 @@ func main() {
 		log.Fatalf("rag-ask: индекс не найден: %s", *indexPath)
 	}
 	client := llm.NewChatClient()
-	if !client.Configured() {
-		log.Fatal("rag-ask: нужны LLM_BASE_URL и OPENAI_API_KEY")
+	var ollamaClient *llm.OllamaClient
+	ctx := context.Background()
+	switch providerName {
+	case "openai":
+		if !client.Configured() {
+			log.Fatal("rag-ask: нужны LLM_BASE_URL и OPENAI_API_KEY")
+		}
+	case "ollama":
+		if !*structured {
+			log.Fatal("rag-ask: для provider=ollama нужен -structured")
+		}
+		if *rewriteFlag {
+			log.Fatal("rag-ask: -rewrite пока не поддержан для provider=ollama; передайте уже переписанный вопрос")
+		}
+		ollamaClient = llm.NewOllamaClient()
+		if !ollamaClient.Configured() {
+			log.Fatal("rag-ask: Ollama недоступна")
+		}
+		if err := ollamaClient.CheckModel(ctx, *model); err != nil {
+			log.Fatalf("rag-ask: %v", err)
+		}
 	}
 
-	ctx := context.Background()
 	searchQuery := *question
 	var rewrite *rag.Rewrite
 	if *rewriteFlag {
@@ -117,22 +179,72 @@ func main() {
 		log.Fatalf("rag-ask: %v", err)
 	}
 
-	answerer := &rag.Answerer{Client: client, Model: *model, MinRelevance: *minRelevance}
-	answer, err := answerer.AnswerHits(ctx, *question, hits)
-	if err != nil {
-		log.Fatalf("rag-ask: %v", err)
-	}
-
-	data, err := json.MarshalIndent(askOutput{
-		Question:    answer.Question,
+	context := rag.ApplyContext(hits, rag.ContextOptions{
+		Mode:          contextMode,
+		Query:         strings.TrimSpace(*question + " " + searchQuery),
+		Window:        *contextWindow,
+		MaxChunkChars: *maxChunkChars,
+		MaxTotalChars: *maxTotalChars,
+	})
+	hits = context.Hits
+	out := askOutput{
+		Question:    *question,
 		SearchQuery: searchQuery,
 		Rewrite:     rewrite,
-		Answer:      answer.Text,
-		Refused:     answer.Refused,
-		Sources:     answer.Sources,
-		Quotes:      answer.Quotes,
 		Pipeline:    stats,
-	}, "", "  ")
+		Provider:    providerName,
+		Context: &askContext{
+			Mode:          string(contextMode),
+			Chunks:        len(context.Hits),
+			OriginalChars: context.OriginalChars,
+			ContextChars:  context.ContextChars,
+			Stats:         context.Stats,
+		},
+	}
+	if providerName == "ollama" {
+		answerer := &rag.StructuredAnswerer{
+			Client:       ollamaClient,
+			Model:        *model,
+			MinRelevance: *minRelevance,
+			NumCtx:       *numCtx,
+			NumPredict:   *numPredict,
+			MaxRetries:   *schemaRetries,
+			Temperature:  *temperature,
+			Seed:         *seed,
+		}
+		answer, err := answerer.AnswerHits(ctx, *question, hits)
+		if err != nil {
+			log.Fatalf("rag-ask: %v", err)
+		}
+		out.Answer = answer.Text
+		out.Refused = answer.Refused
+		out.Sources = answer.Sources
+		out.Quotes = answer.Quotes
+		out.Structured = &askStructured{
+			SchemaOK:         answer.SchemaOK,
+			Attempts:         answer.Attempts,
+			Retries:          answer.Retries,
+			NumCalls:         answer.NumCalls,
+			Citations:        answer.Citations,
+			PromptTokens:     answer.PromptTokens,
+			CompletionTokens: answer.CompletionTokens,
+			DoneReason:       answer.DoneReason,
+			Error:            answer.Error,
+		}
+	} else {
+		answerer := &rag.Answerer{Client: client, Model: *model, MinRelevance: *minRelevance}
+		answer, err := answerer.AnswerHits(ctx, *question, hits)
+		if err != nil {
+			log.Fatalf("rag-ask: %v", err)
+		}
+		out.Answer = answer.Text
+		out.Refused = answer.Refused
+		out.Sources = answer.Sources
+		out.Quotes = answer.Quotes
+		out.Question = answer.Question
+	}
+
+	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
 		log.Fatalf("rag-ask: %v", err)
 	}

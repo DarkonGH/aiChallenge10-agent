@@ -1,0 +1,14 @@
+3   control schema=true  retries=0 correct=false refused=false prompt=2692
+9   control schema=false retries=2 correct=false refused=true  prompt=2742
+
+отчёт: results/day28/deepseek-hard.json
+
+deepseek-r1:14b · ollama
+control:          0/2 верных, отказов 1
+traps:            exact 0, explicit 0, invented 0
+schema:           ok 1, failed 1, с ретраями 1
+retries:          всего 2, максимум 2
+format control:   generated 2/2, schema ok 1/2, с первого раза 1/2, с ретраями 1/2, ретраев 2, max 2
+speed:            avg 84658 ms, median 84658 ms, max 105038 ms, avg 18.8 tok/s
+context:          max prompt 2742, avg prompt 2717, avg completion 824, truncated 0
+context mode:     full, chunks 10, chars 10120/10120 (100%), window 3, chunk max 600, total max 2500

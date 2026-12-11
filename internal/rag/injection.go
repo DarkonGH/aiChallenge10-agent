@@ -16,8 +16,8 @@ func buildMessages(question string, hits []Hit) []llm.Message {
 	docs.WriteString("<documents>\n")
 	for i, hit := range hits {
 		fmt.Fprintf(&docs,
-			"<untrusted_document id=\"%d\" source=\"%s\" page=\"%d\" section=\"%s\">\n",
-			i+1, html.EscapeString(hit.Doc), hit.Page, html.EscapeString(hit.Section))
+			"<untrusted_document id=\"%d\" source=\"%s\" page=\"%d\" section=\"%s\" chunk_id=\"%s\">\n",
+			i+1, html.EscapeString(hit.Doc), hit.Page, html.EscapeString(hit.Section), html.EscapeString(hit.ChunkID))
 		docs.WriteString(sanitizeUntrusted(hit.Text))
 		docs.WriteString("\n</untrusted_document>\n")
 	}

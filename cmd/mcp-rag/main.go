@@ -41,14 +41,26 @@ var (
 )
 
 type searchArgs struct {
-	Query      string  `json:"query" jsonschema:"поисковый запрос"`
-	Mode       string  `json:"mode,omitempty" jsonschema:"режим: vector, filter, lexical, hybrid или hybrid+filter; по умолчанию vector"`
-	TopK       int     `json:"top_k,omitempty" jsonschema:"сколько фрагментов вернуть, по умолчанию 3"`
-	TopKBefore int     `json:"top_k_before,omitempty" jsonschema:"сколько кандидатов взять до фильтра/слияния, по умолчанию 50"`
-	TopKAfter  int     `json:"top_k_after,omitempty" jsonschema:"сколько фрагментов оставить после фильтра/слияния"`
-	MinScore   float64 `json:"min_score,omitempty" jsonschema:"порог similarity для mode=filter и hybrid+filter, по умолчанию 0.63"`
-	Rewrite    bool    `json:"rewrite,omitempty" jsonschema:"переформулировать вопрос в поисковый запрос перед поиском"`
-	Index      string  `json:"index,omitempty" jsonschema:"имя индекса в каталоге RAG_INDEX; пусто — активный"`
+	Query         string  `json:"query" jsonschema:"поисковый запрос"`
+	Mode          string  `json:"mode,omitempty" jsonschema:"режим: vector, filter, lexical, hybrid или hybrid+filter; по умолчанию vector"`
+	TopK          int     `json:"top_k,omitempty" jsonschema:"сколько фрагментов вернуть, по умолчанию 3"`
+	TopKBefore    int     `json:"top_k_before,omitempty" jsonschema:"сколько кандидатов взять до фильтра/слияния, по умолчанию 50"`
+	TopKAfter     int     `json:"top_k_after,omitempty" jsonschema:"сколько фрагментов оставить после фильтра/слияния"`
+	MinScore      float64 `json:"min_score,omitempty" jsonschema:"порог similarity для mode=filter и hybrid+filter, по умолчанию 0.63"`
+	Rewrite       bool    `json:"rewrite,omitempty" jsonschema:"переформулировать вопрос в поисковый запрос перед поиском"`
+	Index         string  `json:"index,omitempty" jsonschema:"имя индекса в каталоге RAG_INDEX; пусто — активный"`
+	ContextMode   string  `json:"context_mode,omitempty" jsonschema:"сжатие перед подстановкой: full, window, summary или facts; по умолчанию full"`
+	ContextWindow int     `json:"context_window,omitempty" jsonschema:"для context_mode=window: сколько первых чанков оставить, по умолчанию 3"`
+	MaxChunkChars int     `json:"max_chunk_chars,omitempty" jsonschema:"для context_mode=summary: бюджет символов на чанк, по умолчанию 600"`
+	MaxTotalChars int     `json:"max_total_chars,omitempty" jsonschema:"для context_mode=facts: общий бюджет символов, по умолчанию 2500"`
+}
+
+type contextInfo struct {
+	Mode          string                  `json:"mode"`
+	Chunks        int                     `json:"chunks"`
+	OriginalChars int                     `json:"original_chars"`
+	ContextChars  int                     `json:"context_chars"`
+	Stats         []rag.ChunkContextStats `json:"stats,omitempty"`
 }
 
 type searchResult struct {
@@ -63,6 +75,7 @@ type searchResult struct {
 	Count         int          `json:"count"`
 	Hits          []rag.Hit    `json:"hits"`
 	Pipeline      any          `json:"pipeline,omitempty"`
+	Context       *contextInfo `json:"context,omitempty"`
 }
 
 // ragConfigState is the server-wide default for rag_search. Per-call arguments
@@ -273,6 +286,23 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 	if err != nil {
 		return nil, searchResult{}, err
 	}
+
+	contextMode := rag.ContextFull
+	if strings.TrimSpace(args.ContextMode) != "" {
+		contextMode, err = rag.ParseContextMode(args.ContextMode)
+		if err != nil {
+			return nil, searchResult{}, fmt.Errorf("rag_search: %w", err)
+		}
+	}
+	contextResult := rag.ApplyContext(hits, rag.ContextOptions{
+		Mode:          contextMode,
+		Query:         effectiveQuery,
+		Window:        args.ContextWindow,
+		MaxChunkChars: args.MaxChunkChars,
+		MaxTotalChars: args.MaxTotalChars,
+	})
+	hits = contextResult.Hits
+
 	quotes := rag.BuildQuotes(effectiveQuery, hits, 0)
 	relevanceMin := cfg.MinScore
 	if args.MinScore > 0 {
@@ -296,6 +326,13 @@ func ragSearch(ctx context.Context, _ *mcp.CallToolRequest, args searchArgs) (*m
 		Citations:    rag.FormatCitations(hits, quotes),
 		WeakContext:  weak,
 		Pipeline:     stats,
+		Context: &contextInfo{
+			Mode:          string(contextMode),
+			Chunks:        len(hits),
+			OriginalChars: contextResult.OriginalChars,
+			ContextChars:  contextResult.ContextChars,
+			Stats:         contextResult.Stats,
+		},
 	}
 	if weak {
 		res.Refusal = rag.RefusalText

@@ -1,0 +1,25 @@
+1   control schema=true  retries=1 correct=false refused=true  prompt=2395
+2   control schema=true  retries=0 correct=true  refused=false prompt=2371
+3   control schema=false retries=2 correct=false refused=true  prompt=2632
+4   control schema=true  retries=1 correct=false refused=true  prompt=2451
+5   control schema=true  retries=1 correct=false refused=true  prompt=2664
+6   control schema=false retries=2 correct=false refused=true  prompt=2500
+7   control schema=false retries=2 correct=false refused=true  prompt=2702
+8   control schema=true  retries=1 correct=false refused=true  prompt=2676
+9   control schema=true  retries=2 correct=true  refused=false prompt=2682
+10  control schema=true  retries=1 correct=false refused=false prompt=2711
+T1  trap    schema=true  retries=0 correct=false refused=true  prompt=2402
+T2  trap    schema=true  retries=0 correct=false refused=true  prompt=2590
+T3  trap    schema=true  retries=0 correct=false refused=true  prompt=2735
+T4  trap    schema=true  retries=0 correct=false refused=true  prompt=2663
+T5  trap    schema=true  retries=0 correct=false refused=true  prompt=2761
+
+отчёт: results/day28/context-full.json
+
+qwen2.5:7b · ollama
+control:          2/10 верных, отказов 7
+traps:            exact 5, explicit 0, invented 0
+schema:           ok 12, failed 3, с ретраями 9
+retries:          всего 13, максимум 2
+context:          max prompt 2761, avg prompt 2596, avg completion 143, truncated 1
+context mode:     full, chunks 75, chars 71479/71479 (100%), window 3, chunk max 600, total max 2500

@@ -201,7 +201,7 @@
         "rag_list": "allow"
       },
       "descriptions": {
-        "rag_search": "Поиск по проиндексированным документам. Режимы vector (эмбеддинги), filter (порог similarity), lexical (BM25), hybrid (vector + BM25 через RRF) и hybrid+filter (фильтр векторной ветки перед RRF); параметры min_score, top_k_before, top_k_after; rewrite=true переформулирует вопрос перед поиском и возвращает original_query/rewrite. Возвращает hits, quotes и готовый citations (Источники и цитаты).",
+        "rag_search": "Поиск по проиндексированным документам. Режимы vector (эмбеддинги), filter (порог similarity), lexical (BM25), hybrid (vector + BM25 через RRF) и hybrid+filter (фильтр векторной ветки перед RRF); параметры min_score, top_k_before, top_k_after; rewrite=true переформулирует вопрос перед поиском и возвращает original_query/rewrite. context_mode сжимает найденные чанки перед подстановкой: full (без сжатия), window (первые N чанков), summary (лучший непрерывный фрагмент чанка), facts (по одному релевантному предложению на чанк); context_window/max_chunk_chars/max_total_chars задают бюджет. Возвращает hits, quotes и готовый citations (Источники и цитаты).",
         "rag_config": "Показать или изменить настройки RAG-поиска: mode (vector/filter/lexical/hybrid/hybrid+filter), min_score, top_k_before, top_k_after; reset=true — сброс.",
         "rag_index": "Индексирует указанные файлы или каталоги: извлекает текст, режет на чанки, считает эмбеддинги и сохраняет JSON-индекс.",
         "rag_stats": "Показывает размер и состояние RAG-индекса.",

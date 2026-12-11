@@ -78,14 +78,15 @@ type ToolFunction struct {
 }
 
 type ChatRequest struct {
-	Model         string         `json:"model"`
-	Messages      []wireMessage  `json:"messages"`
-	Tools         []ToolSchema   `json:"tools,omitempty"`
-	ToolChoice    string         `json:"tool_choice,omitempty"`
-	Temperature   *float64       `json:"temperature,omitempty"`
-	MaxTokens     int            `json:"max_tokens,omitempty"`
-	Stream        bool           `json:"stream,omitempty"`
-	StreamOptions *streamOptions `json:"stream_options,omitempty"`
+	Model          string         `json:"model"`
+	Messages       []wireMessage  `json:"messages"`
+	Tools          []ToolSchema   `json:"tools,omitempty"`
+	ToolChoice     string         `json:"tool_choice,omitempty"`
+	Temperature    *float64       `json:"temperature,omitempty"`
+	MaxTokens      int            `json:"max_tokens,omitempty"`
+	Stream         bool           `json:"stream,omitempty"`
+	StreamOptions  *streamOptions `json:"stream_options,omitempty"`
+	ResponseFormat any            `json:"response_format,omitempty"`
 }
 
 // streamOptions asks the server to append a final chunk with token usage.
@@ -332,16 +333,43 @@ const rateLimitWait = 30 * time.Second
 
 // Chat sends one request, retrying transient failures (429/5xx) up to 3 times.
 func (c *ChatClient) Chat(ctx context.Context, model string, messages []Message, tools []ToolSchema, temperature float64) (*ChatResponse, error) {
+	return c.chat(ctx, model, messages, tools, temperature, nil)
+}
+
+// ChatJSON sends a request constrained by a JSON schema. The OpenAI-compatible
+// protocol accepts response_format; providers that reject json_schema fall back
+// to json_object, and the caller still validates the payload.
+func (c *ChatClient) ChatJSON(ctx context.Context, model string, messages []Message, schema any, temperature float64) (*ChatResponse, error) {
+	format := map[string]any{
+		"type": "json_schema",
+		"json_schema": map[string]any{
+			"name":   "rag_answer",
+			"strict": true,
+			"schema": schema,
+		},
+	}
+	resp, err := c.chat(ctx, model, messages, nil, temperature, format)
+	if err == nil {
+		return resp, nil
+	}
+	if !strings.Contains(err.Error(), "status 400") && !strings.Contains(err.Error(), "status 422") {
+		return nil, err
+	}
+	return c.chat(ctx, model, messages, nil, temperature, map[string]any{"type": "json_object"})
+}
+
+func (c *ChatClient) chat(ctx context.Context, model string, messages []Message, tools []ToolSchema, temperature float64, responseFormat any) (*ChatResponse, error) {
 	wire := make([]wireMessage, len(messages))
 	for i, m := range messages {
 		wire[i] = toWire(m)
 	}
 	body := ChatRequest{
-		Model:       model,
-		Messages:    wire,
-		Tools:       tools,
-		Temperature: &temperature,
-		MaxTokens:   c.maxTokens,
+		Model:          model,
+		Messages:       wire,
+		Tools:          tools,
+		Temperature:    &temperature,
+		MaxTokens:      c.maxTokens,
+		ResponseFormat: responseFormat,
 	}
 	if len(tools) > 0 {
 		body.ToolChoice = "auto"
