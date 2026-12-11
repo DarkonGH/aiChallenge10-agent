@@ -1,0 +1,13 @@
+1   control schema=false retries=2 correct=false refused=true  prompt=2050
+2   control schema=true  retries=2 correct=true  refused=false prompt=2050
+3   control schema=false retries=2 correct=false refused=true  prompt=2050
+4   control schema=true  retries=1 correct=false refused=true  prompt=2050
+5   control schema=true  retries=2 correct=false refused=true  prompt=2050
+6   control schema=false retries=2 correct=false refused=true  prompt=2050
+7   control schema=true  retries=2 correct=false refused=true  prompt=2050
+8   control schema=true  retries=1 correct=false refused=true  prompt=2050
+9   control schema=false retries=2 correct=false refused=true  prompt=2050
+10  control schema=true  retries=2 correct=false refused=true  prompt=2050
+T1  trap    schema=false retries=2 correct=false refused=true  prompt=2050
+T2  trap    schema=true  retries=1 correct=false refused=true  prompt=2050
+T3  trap    schema=true  retries=1 correct=false refused=true  prompt=2050
