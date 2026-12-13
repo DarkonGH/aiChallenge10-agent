@@ -65,6 +65,7 @@ cmd/mcp-cbr/          MCP-сервер курсов ЦБ РФ (день 17)
 cmd/mcp-forex/        MCP-сервер Coinbase spot и JSONL-журнала (день 18)
 cmd/mcp-text/     MCP-сервер search → summarize → save_to_file (день 19)
 cmd/mcp-fetch/        локальный HTTP-fetch MCP (день 17)
+cmd/day30-hybrid/     гибрид: local-first, проверка, эскалация в облако (день 30)
 memory_cmd.go         /memory, -memory-report, -import-memory
 profile_cmd.go        /profile: именованные профили, переключение, правка
 internal/agent/       цикл агента: Chat, стриминг, вызовы инструментов
@@ -75,6 +76,8 @@ internal/memory/      модель памяти: Store, слои, Relevant, ре
 internal/history/     event-sourced session.jsonl: события message/compact/
                       evict/facts/memory/fork, реплей при загрузке
 internal/llm/         HTTP-клиент OpenAI-совместимого API, SSE-стрим, reasoning
+internal/hybrid/      правило local-first: PII, контекст, проверки, судья,
+                      self-consistency, эскалация и учёт стоимости (день 30)
 internal/mcp/         MCP-клиент: mcp.json, stdio-транспорт, tools/list и
                       tools/call, allow-фильтр, path/url-политика, апрув
 internal/workspace/   sandbox модели: ~/goagent-work, Resolve, секреты, пути

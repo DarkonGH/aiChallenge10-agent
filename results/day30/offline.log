@@ -1,0 +1,62 @@
+=== Day30 · гибрид локально + облако ===
+режим:     offline
+локальная: qwen2.5:14b-instruct-q8_0 · ctx=2048 · predict=512
+судья:     qwen2.5:14b-instruct-q8_0 · порог=0.75 · self-consistency=0.70
+облако:    отключено
+
+запросов:  20 (testdata/day30/requests.json)
+
+[ 1/20] s01  simple   local   0.6s  fmt=ok con=— judge=fail → local!   0.0s  неверно
+        причина: offline_contract
+        проверки: контракт: нет числа 410.0000 (допуск 0.0010)
+[ 2/20] s02  simple   local   0.9s  fmt=ok con=— judge=ok 1.00 → local   0.0s  верно
+[ 3/20] s03  simple   local   0.7s  fmt=ok con=— judge=fail 0.50 → local!   0.0s  верно
+        причина: offline_judge
+        проверки: судья: fail, score 0.50 (Ответ короткий и не содержит дополнительной информации, которая могла бы подтвердить положительную тональность отзыва.)
+[ 4/20] s04  simple   local   2.6s  fmt=ok con=— judge=ok 1.00 → local   0.0s  верно
+[ 5/20] s05  simple   local   0.5s  fmt=ok con=— judge=fail 0.80 → local!   0.0s  верно
+        причина: offline_judge
+        проверки: судья: fail, score 0.80 (Ответ не содержит единиц измерения, хотя критерий требует явного указания 'метров'.)
+[ 6/20] s06  simple   local   0.9s  fmt=ok con=— judge=ok 1.00 → local   0.0s  верно
+[ 7/20] c01  complex  local  19.8s  fmt=ok con=fail 0.68 judge=fail → local!   0.0s  верно
+        причина: offline_inconsistent
+        проверки: self-consistency: 0.68 < 0.70
+[ 8/20] c02  complex  local  22.6s  fmt=ok con=ok 0.81 judge=ok 1.00 → local   0.0s  верно
+[ 9/20] c03  complex  local  23.1s  fmt=ok con=ok 0.88 judge=fail → local!   0.0s  верно
+        причина: offline_judge
+        проверки: судья: fail, score 0.00 (Ответ содержит лишнюю информацию и вычисления, не соответствующие критериям задачи.)
+[10/20] c04  complex  local  10.5s  fmt=ok con=ok 0.72 judge=ok 1.00 → local   0.0s  верно
+[11/20] c05  complex  local  11.1s  fmt=ok con=ok 0.72 judge=ok 1.00 → local   0.0s  верно
+[12/20] c06  complex  local   9.2s  fmt=ok con=fail 0.00 judge=fail → local!   0.0s  верно
+        причина: offline_inconsistent
+        проверки: self-consistency: 0.00 < 0.70
+[13/20] c07  complex  local   7.0s  fmt=ok con=ok 0.80 judge=ok 1.00 → local   0.0s  верно
+[14/20] p01  private  local   8.6s  fmt=ok con=— judge=ok 1.00 → local   0.0s  верно
+[15/20] p02  private  local   1.6s  fmt=ok con=— judge=ok 1.00 → local   0.0s  верно
+[16/20] p03  private  local   1.0s  fmt=ok con=— judge=fail 0.50 → local!   0.0s  верно
+        причина: private_judge
+        проверки: судья: fail, score 0.50 (Ответ не соответствует формату с пробелами между серийным номером и номером паспорта.); судья: fail, score 0.50 (Ответ содержит повторяющуюся информацию и делает неявные предположения о формате, которые не были заданы в задаче. Задача требует форматирования без добавления но…
+[17/20] p04  private  local   9.9s  fmt=ok con=— judge=fail 0.75 → local!   0.0s  верно
+        причина: private_judge
+        проверки: судья: fail, score 0.75 (Ответ не указывает явно, что ключ ротируется каждые 30 дней.); судья: fail, score 0.80 (Ответ содержит дополнительную информацию о сохранении ключа, которая не была указана в критериях.)
+[18/20] l01  long     local   3.5s  fmt=ok con=— judge=fail 0.50 → local!   0.0s  верно
+        причина: offline_judge
+        проверки: судья: fail, score 0.50 (Ответ содержит дополнительную информацию о сокращенном сроке для утечек персональных данных, что не было запрошено в задаче.)
+[19/20] l02  long     local   7.1s  fmt=ok con=— judge=fail → local!   0.0s  неверно
+        причина: offline_context_overflow
+        проверки: контракт: нет обязательного фрагмента "libssl"
+[20/20] l03  long     local   0.3s  fmt=ok con=— judge=ok 1.00 → local   0.0s  верно
+
+=== ИТОГО (offline) ===
+обработано:      20
+локально:        20 (100%) — чисто 10, degraded 10
+облако:          0 (0%)
+качество:        локально 18, облако 0, всего 18/20
+приватные:       4, остались локально 4
+fallback:        offline_context_overflow=1, offline_contract=1, offline_inconsistent=2, offline_judge=4, private_judge=2
+стоимость:       $0 (облако не вызывалось)
+данные:          75.2 КБ из 67.1 КБ (100%) не покинули устройство; в облако 0.0 КБ
+PII в облаке:    0
+время:           локально 141.4 с, судья 42.5 с, облако 0.0 с, всего 320.9 с
+
+JSON: results/day30/offline.json

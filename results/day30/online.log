@@ -1,0 +1,55 @@
+=== Day30 · гибрид локально + облако ===
+режим:     online
+локальная: qwen2.5:14b-instruct-q8_0 · ctx=2048 · predict=512
+судья:     qwen2.5:14b-instruct-q8_0 · порог=0.75 · self-consistency=0.70
+облако:    opencode-go/deepseek-v4.1-flash
+
+запросов:  20 (testdata/day30/requests.json)
+
+[ 1/20] s01  simple   local   0.5s  fmt=ok con=— judge=fail → cloud   1.2s  верно
+        причина: contract
+[ 2/20] s02  simple   local   0.9s  fmt=ok con=— judge=ok 1.00 → local   0.0s  верно
+[ 3/20] s03  simple   local   0.6s  fmt=ok con=— judge=fail 0.50 → cloud   1.2s  верно
+        причина: judge
+[ 4/20] s04  simple   local   2.7s  fmt=ok con=— judge=ok 1.00 → local   0.0s  верно
+[ 5/20] s05  simple   local   0.4s  fmt=ok con=— judge=fail 0.80 → cloud   1.2s  верно
+        причина: judge
+[ 6/20] s06  simple   local   1.0s  fmt=ok con=— judge=ok 1.00 → local   0.0s  верно
+[ 7/20] c01  complex  local  20.4s  fmt=ok con=fail 0.68 judge=fail → cloud   2.6s  верно
+        причина: inconsistent
+[ 8/20] c02  complex  local  22.7s  fmt=ok con=ok 0.81 judge=ok 1.00 → local   0.0s  верно
+[ 9/20] c03  complex  local  23.0s  fmt=ok con=ok 0.88 judge=fail → cloud   3.7s  верно
+        причина: judge
+[10/20] c04  complex  local  10.9s  fmt=ok con=ok 0.72 judge=ok 1.00 → local   0.0s  верно
+[11/20] c05  complex  local  11.4s  fmt=ok con=ok 0.72 judge=ok 1.00 → local   0.0s  верно
+[12/20] c06  complex  local   9.7s  fmt=ok con=fail 0.00 judge=fail → cloud   2.7s  верно
+        причина: inconsistent
+[13/20] c07  complex  local   7.3s  fmt=ok con=ok 0.80 judge=ok 1.00 → local   0.0s  верно
+[14/20] p01  private  local   9.0s  fmt=ok con=— judge=ok 1.00 → local   0.0s  верно
+[15/20] p02  private  local   1.6s  fmt=ok con=— judge=ok 1.00 → local   0.0s  верно
+[16/20] p03  private  local   1.0s  fmt=ok con=— judge=fail 0.50 → local!   0.0s  верно
+        причина: private_judge
+        проверки: судья: fail, score 0.50 (Ответ не соответствует формату с пробелами между серийным номером и номером паспорта.); судья: fail, score 0.50 (Ответ содержит повторяющуюся информацию и делает неявные предположения о формате, которые не были заданы в задаче. Задача требует форматирования без добавления но…
+[17/20] p04  private  local  10.2s  fmt=ok con=— judge=fail 0.75 → local!   0.0s  верно
+        причина: private_judge
+        проверки: судья: fail, score 0.75 (Ответ не указывает явно, что ключ ротируется каждые 30 дней.); судья: fail, score 0.80 (Ответ содержит дополнительную информацию о сохранении ключа, которая не была указана в критериях.)
+[18/20] l01  long     local   7.5s  fmt=ok con=— judge=fail 0.50 → cloud   3.7s  верно
+        причина: judge
+[19/20] l02  long     local  11.2s  fmt=ok con=— judge=fail → cloud   2.8s  верно
+        причина: context_overflow
+[20/20] l03  long     local   4.4s  fmt=ok con=— judge=ok 1.00 → local   0.0s  верно
+
+=== ИТОГО (online) ===
+обработано:      20
+локально:        12 (60%) — чисто 10, degraded 2
+облако:          8 (40%)
+качество:        локально 12, облако 8, всего 20/20
+приватные:       4, остались локально 4
+причины облака:  context_overflow=1, contract=1, inconsistent=2, judge=4
+fallback:        private_judge=2
+стоимость:       $0.003448 (0.1724 $/1000 запросов), токены 6853+1160
+данные:          27.9 КБ из 67.1 КБ (35%) не покинули устройство; в облако 44.8 КБ
+PII в облаке:    0
+время:           локально 156.4 с, судья 46.9 с, облако 19.0 с, всего 361.5 с
+
+JSON: results/day30/online.json
