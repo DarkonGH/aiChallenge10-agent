@@ -1,0 +1,1096 @@
+{
+  "started_at": "2026-12-13T19:25:57+03:00",
+  "finished_at": "2026-12-13T19:31:41+03:00",
+  "config": {
+    "mode": "online",
+    "local_model": "qwen2.5:14b-instruct-q8_0",
+    "judge_model": "qwen2.5:14b-instruct-q8_0",
+    "cloud_model": "opencode-go/deepseek-v4.1-flash",
+    "local_ctx": 2048,
+    "local_predict": 512,
+    "consistency_threshold": 0.7,
+    "judge_threshold": 0.75,
+    "offline": false
+  },
+  "summary": {
+    "mode": "online",
+    "total": 20,
+    "local": 10,
+    "cloud": 8,
+    "local_degraded": 2,
+    "errors": 0,
+    "private": 4,
+    "private_local": 4,
+    "correct_local": 12,
+    "correct_cloud": 8,
+    "correct_total": 20,
+    "escalations": {
+      "context_overflow": 1,
+      "contract": 1,
+      "inconsistent": 2,
+      "judge": 4
+    },
+    "fallbacks": {
+      "private_judge": 2
+    },
+    "cloud_calls": 8,
+    "cloud_prompt_tokens": 6853,
+    "cloud_completion_tokens": 1237,
+    "cloud_cost_usd": 0.0017339639999999997,
+    "local_prompt_tokens": 4846,
+    "local_completion_tokens": 2220,
+    "local_time_ms": 142852,
+    "judge_time_ms": 42616,
+    "cloud_time_ms": 22218,
+    "request_bytes": 68673,
+    "local_request_bytes_kept": 24098,
+    "local_bytes_kept": 28591,
+    "cloud_bytes_sent": 45831,
+    "pii_in_cloud": 0,
+    "duration_ms": 344272
+  },
+  "results": [
+    {
+      "id": "s01",
+      "kind": "simple",
+      "private": false,
+      "prompt": "Сколько будет 17*23+19? Ответь одним числом.",
+      "analysis": {
+        "private": false,
+        "complex": false,
+        "long": false,
+        "tokens": 57
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "400",
+        "prompt_tokens": 70,
+        "completion_tokens": 4,
+        "elapsed_ms": 426,
+        "ttfb_ms": 235,
+        "tok_per_sec": 20.815011786500424
+      },
+      "cloud": {
+        "source": "cloud",
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "answer": "410",
+        "prompt_tokens": 80,
+        "completion_tokens": 26,
+        "elapsed_ms": 1658,
+        "tok_per_sec": 15.681544028950544,
+        "cost_usd": 0.00005519999999999999
+      },
+      "checks": {
+        "format": true,
+        "contract": false,
+        "judge": false,
+        "reasons": [
+          "контракт: нет числа 410.0000 (допуск 0.0010)"
+        ]
+      },
+      "cloud_checks": {
+        "format": true,
+        "contract": true,
+        "judge": false
+      },
+      "final_answer": "410",
+      "route": "cloud",
+      "reason": "contract",
+      "correct": true,
+      "local_correct": false,
+      "cost_usd": 0.00005519999999999999,
+      "request_bytes": 73,
+      "cloud_bytes": 230
+    },
+    {
+      "id": "s02",
+      "kind": "simple",
+      "private": false,
+      "prompt": "Извлеки дату из текста: «Совещание перенесено на 14 марта 2025 года.» Ответь только датой.",
+      "analysis": {
+        "private": false,
+        "complex": false,
+        "long": false,
+        "tokens": 74
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "14 марта 2025 года",
+        "prompt_tokens": 91,
+        "completion_tokens": 10,
+        "elapsed_ms": 940,
+        "ttfb_ms": 371,
+        "tok_per_sec": 17.601946071157627
+      },
+      "judge_time_ms": 1462,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "judge": true,
+        "judge_ran": true,
+        "judge_score": 1
+      },
+      "final_answer": "14 марта 2025 года",
+      "route": "local",
+      "reason": "ok",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0,
+      "request_bytes": 158
+    },
+    {
+      "id": "s03",
+      "kind": "simple",
+      "private": false,
+      "prompt": "Определи тональность отзыва: «Отличный сервис, всё быстро и вежливо, обязательно вернусь». Ответь одним словом: положительная, нейтральная или отрицательная.",
+      "analysis": {
+        "private": false,
+        "complex": false,
+        "long": false,
+        "tokens": 99
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Положительная",
+        "prompt_tokens": 102,
+        "completion_tokens": 6,
+        "elapsed_ms": 658,
+        "ttfb_ms": 346,
+        "tok_per_sec": 19.286527075069593
+      },
+      "cloud": {
+        "source": "cloud",
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "answer": "положительная",
+        "prompt_tokens": 108,
+        "completion_tokens": 15,
+        "elapsed_ms": 1346,
+        "tok_per_sec": 11.144130757800891,
+        "cost_usd": 0.0000504
+      },
+      "judge_time_ms": 3150,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "judge": false,
+        "judge_ran": true,
+        "judge_score": 0.5,
+        "judge_reasons": [
+          "Ответ короткий и не содержит дополнительной информации, которая могла бы подтвердить положительную тональность отзыва."
+        ],
+        "reasons": [
+          "судья: fail, score 0.50 (Ответ короткий и не содержит дополнительной информации, которая могла бы подтвердить положительную тональность отзыва.)"
+        ]
+      },
+      "cloud_checks": {
+        "format": true,
+        "contract": true,
+        "judge": false
+      },
+      "final_answer": "положительная",
+      "route": "cloud",
+      "reason": "judge",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0.0000504,
+      "request_bytes": 290,
+      "cloud_bytes": 447
+    },
+    {
+      "id": "s04",
+      "kind": "simple",
+      "private": false,
+      "prompt": "Преобразуй в JSON с полями name, amount, date: «Иван оплатил 1250 рублей 3 апреля 2025 года.» Верни только JSON.",
+      "analysis": {
+        "private": false,
+        "complex": false,
+        "long": false,
+        "tokens": 82
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "{\n  \"name\": \"Иван\",\n  \"amount\": 1250,\n  \"date\": \"2025-04-03\"\n}",
+        "prompt_tokens": 92,
+        "completion_tokens": 37,
+        "elapsed_ms": 2589,
+        "ttfb_ms": 327,
+        "tok_per_sec": 16.355644200200157
+      },
+      "judge_time_ms": 1322,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "judge": true,
+        "judge_ran": true,
+        "judge_score": 1
+      },
+      "final_answer": "{\n  \"name\": \"Иван\",\n  \"amount\": 1250,\n  \"date\": \"2025-04-03\"\n}",
+      "route": "local",
+      "reason": "ok",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0,
+      "request_bytes": 170
+    },
+    {
+      "id": "s05",
+      "kind": "simple",
+      "private": false,
+      "prompt": "Переведи 3,5 км в метры. Ответь одним числом.",
+      "analysis": {
+        "private": false,
+        "complex": false,
+        "long": false,
+        "tokens": 57
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "3500",
+        "prompt_tokens": 70,
+        "completion_tokens": 5,
+        "elapsed_ms": 503,
+        "ttfb_ms": 236,
+        "tok_per_sec": 18.71068424489548
+      },
+      "cloud": {
+        "source": "cloud",
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "answer": "3500",
+        "prompt_tokens": 81,
+        "completion_tokens": 47,
+        "elapsed_ms": 1503,
+        "tok_per_sec": 31.27079174983367,
+        "cost_usd": 0.0000807
+      },
+      "judge_time_ms": 2946,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "judge": false,
+        "judge_ran": true,
+        "judge_score": 0.8,
+        "judge_reasons": [
+          "Ответ не содержит единиц измерения, хотя критерий требует явного указания 'метров'."
+        ],
+        "reasons": [
+          "судья: fail, score 0.80 (Ответ не содержит единиц измерения, хотя критерий требует явного указания 'метров'.)"
+        ]
+      },
+      "cloud_checks": {
+        "format": true,
+        "contract": true,
+        "judge": false
+      },
+      "final_answer": "3500",
+      "route": "cloud",
+      "reason": "judge",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0.0000807,
+      "request_bytes": 78,
+      "cloud_bytes": 235
+    },
+    {
+      "id": "s06",
+      "kind": "simple",
+      "private": false,
+      "prompt": "Переведи на русский: «The meeting is postponed to Friday.» Ответь только переводом.",
+      "analysis": {
+        "private": false,
+        "complex": false,
+        "long": false,
+        "tokens": 71
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Встреча перенесена на пятницу.",
+        "prompt_tokens": 74,
+        "completion_tokens": 13,
+        "elapsed_ms": 968,
+        "ttfb_ms": 220,
+        "tok_per_sec": 17.369925977392374
+      },
+      "judge_time_ms": 1413,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "judge": true,
+        "judge_ran": true,
+        "judge_score": 1
+      },
+      "final_answer": "Встреча перенесена на пятницу.",
+      "route": "local",
+      "reason": "ok",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0,
+      "request_bytes": 123
+    },
+    {
+      "id": "c01",
+      "kind": "complex",
+      "private": false,
+      "prompt": "Товар стоит 2400 рублей. Сначала дают скидку 15%, затем на итоговую сумму начисляют НДС 20%. Сколько заплатит покупатель? Покажи расчёт по шагам.",
+      "analysis": {
+        "private": false,
+        "complex": true,
+        "long": false,
+        "tokens": 94
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Давайте разберем расчет по шагам:\n\n1. **Сначала вычислим сумму скидки:**\n   Скидка составляет 15% от 2400 рублей.\n   \\[\n   \\text{Скидка} = 2400 \\times \\frac{15}{100} = 2400 \\times 0.15 = 360 \\text{ рублей}\n   \\]\n\n2. **Вычтем скидку из исходной стоимости товара:**\n   \\[\n   \\text{Стоимость после скидки} = 2400 - 360 = 2040 \\text{ рублей}\n   \\]\n\n3. **Теперь добавим НДС 20% к стоимости после скидки:**\n   \\[\n   \\text{НДС} = 2040 \\times \\frac{20}{100} = 2040 \\times 0.20 = 408 \\text{ рублей}\n   \\]\n\n4. **Добавим НДС к стоимости после скидки:**\n   \\[\n   \\text{Итоговая стоимость} = 2040 + 408 = 2448 \\text{ рублей}\n   \\]\n\nТаким образом, покупатель заплатит 2448 рублей.",
+        "prompt_tokens": 110,
+        "completion_tokens": 314,
+        "elapsed_ms": 20201,
+        "ttfb_ms": 418,
+        "tok_per_sec": 15.87208193795492
+      },
+      "second": {
+        "source": "local_alt",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Давайте разберем расчет по шагам:\n\n1. **Сначала вычислим сумму скидки:**\n   Скидка составляет 15% от 2400 рублей.\n   \\[\n   \\text{Скидка} = 2400 \\times \\frac{15}{100} = 2400 \\times 0.15 = 360 \\text{ рублей}\n   \\]\n\n2. **Вычтем скидку из исходной цены:**\n   \\[\n   \\text{Итоговая цена после скидки} = 2400 - 360 = 2040 \\text{ рублей}\n   \\]\n\n3. **Начислим НДС 20% на итоговую сумму после скидки:**\n   \\[\n   \\text{НДС} = 2040 \\times \\frac{20}{100} = 2040 \\times 0.20 = 408 \\text{ рублей}\n   \\]\n\n4. **Добавим НДС к итоговой цене после скидки:**\n   \\[\n   \\text{Общая сумма к оплате} = 2040 + 408 = 2448 \\text{ рублей}\n   \\]\n\nТаким образом, покупатель заплатит 2448 рублей.",
+        "prompt_tokens": 110,
+        "completion_tokens": 326,
+        "elapsed_ms": 20513,
+        "ttfb_ms": 91,
+        "tok_per_sec": 15.963467750955019
+      },
+      "cloud": {
+        "source": "cloud",
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "answer": "1. Начальная цена: **2400 ₽**  \n2. Скидка 15%:  \n   \\(2400 \\times 0{,}15 = 360\\) ₽  \n   Цена после скидки:  \n   \\(2400 - 360 = 2040\\) ₽  \n3. НДС 20% на сумму после скидки:  \n   \\(2040 \\times 0{,}20 = 408\\) ₽  \n4. Итоговая сумма к оплате:  \n   \\(2040 + 408 = 2448\\) ₽  \n\n**Покупатель заплатит 2448 рублей.**",
+        "prompt_tokens": 116,
+        "completion_tokens": 228,
+        "elapsed_ms": 3003,
+        "tok_per_sec": 75.92407592407592,
+        "cost_usd": 0.00030839999999999996
+      },
+      "checks": {
+        "format": true,
+        "contract": true,
+        "consistency": false,
+        "consistency_score": 0.675,
+        "judge": false,
+        "reasons": [
+          "self-consistency: 0.68 \u003c 0.70"
+        ]
+      },
+      "cloud_checks": {
+        "format": true,
+        "contract": true,
+        "judge": false
+      },
+      "final_answer": "1. Начальная цена: **2400 ₽**  \n2. Скидка 15%:  \n   \\(2400 \\times 0{,}15 = 360\\) ₽  \n   Цена после скидки:  \n   \\(2400 - 360 = 2040\\) ₽  \n3. НДС 20% на сумму после скидки:  \n   \\(2040 \\times 0{,}20 = 408\\) ₽  \n4. Итоговая сумма к оплате:  \n   \\(2040 + 408 = 2448\\) ₽  \n\n**Покупатель заплатит 2448 рублей.**",
+      "route": "cloud",
+      "reason": "inconsistent",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0.00030839999999999996,
+      "request_bytes": 254,
+      "cloud_bytes": 411
+    },
+    {
+      "id": "c02",
+      "kind": "complex",
+      "private": false,
+      "prompt": "Пользователь тратит 140 ГБ в месяц. Тариф A: 600 рублей за 100 ГБ, превышение 5 рублей за ГБ. Тариф B: 900 рублей безлимит. Тариф C: 450 рублей за 60 ГБ, превышение 3 рубля за ГБ. Какой тариф дешевле и сколько он стоит? Сравни все три.",
+      "analysis": {
+        "private": false,
+        "complex": true,
+        "long": false,
+        "tokens": 128
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Давайте рассчитаем стоимость каждого тарифа для пользователя, который тратит 140 ГБ в месяц.\n\n### Тариф A:\n- Базовая плата: 600 рублей за 100 ГБ.\n- Превышение: 5 рублей за каждый дополнительный ГБ.\n- Превышение составляет: 140 ГБ - 100 ГБ = 40 ГБ.\n- Стоимость превышения: 40 ГБ * 5 рублей/ГБ = 200 рублей.\n- Общая стоимость: 600 рублей + 200 рублей = 800 рублей.\n\n### Тариф B:\n- Безлимитный тариф: 900 рублей.\n\n### Тариф C:\n- Базовая плата: 450 рублей за 60 ГБ.\n- Превышение: 3 рубля за каждый дополнительный ГБ.\n- Превышение составляет: 140 ГБ - 60 ГБ = 80 ГБ.\n- Стоимость превышения: 80 ГБ * 3 рубля/ГБ = 240 рублей.\n- Общая стоимость: 450 рублей + 240 рублей = 690 рублей.\n\n### Сравнение:\n- Тариф A: 800 рублей.\n- Тариф B: 900 рублей.\n- Тариф C: 690 рублей.\n\n**Тариф C** является самым дешевым и стоит **690 рублей**.",
+        "prompt_tokens": 157,
+        "completion_tokens": 359,
+        "elapsed_ms": 22730,
+        "ttfb_ms": 392,
+        "tok_per_sec": 16.071211133633685
+      },
+      "second": {
+        "source": "local_alt",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Давайте рассчитаем стоимость каждого тарифа для пользователя, который тратит 140 ГБ в месяц.\n\n### Тариф A:\n- **Базовая плата**: 600 рублей за 100 ГБ.\n- **Превышение**: 140 ГБ - 100 ГБ = 40 ГБ.\n- **Стоимость превышения**: 40 ГБ * 5 рублей/ГБ = 200 рублей.\n- **Общая стоимость**: 600 рублей + 200 рублей = 800 рублей.\n\n### Тариф B:\n- **Безлимит**: 900 рублей.\n\n### Тариф C:\n- **Базовая плата**: 450 рублей за 60 ГБ.\n- **Превышение**: 140 ГБ - 60 ГБ = 80 ГБ.\n- **Стоимость превышения**: 80 ГБ * 3 рубля/ГБ = 240 рублей.\n- **Общая стоимость**: 450 рублей + 240 рублей = 690 рублей.\n\n### Сравнение:\n- Тариф A: 800 рублей.\n- Тариф B: 900 рублей.\n- Тариф C: 690 рублей.\n\n**Тариф C** является самым дешевым и стоит 690 рублей.",
+        "prompt_tokens": 157,
+        "completion_tokens": 327,
+        "elapsed_ms": 20478,
+        "ttfb_ms": 71,
+        "tok_per_sec": 16.025631601016467
+      },
+      "judge_time_ms": 2800,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "consistency": true,
+        "consistency_score": 0.8148148148148148,
+        "judge": true,
+        "judge_ran": true,
+        "judge_score": 1,
+        "judge_reasons": [
+          "Ответ полностью соответствует задаче и критериям, содержит правильные расчеты и верный вывод."
+        ]
+      },
+      "final_answer": "Давайте рассчитаем стоимость каждого тарифа для пользователя, который тратит 140 ГБ в месяц.\n\n### Тариф A:\n- Базовая плата: 600 рублей за 100 ГБ.\n- Превышение: 5 рублей за каждый дополнительный ГБ.\n- Превышение составляет: 140 ГБ - 100 ГБ = 40 ГБ.\n- Стоимость превышения: 40 ГБ * 5 рублей/ГБ = 200 рублей.\n- Общая стоимость: 600 рублей + 200 рублей = 800 рублей.\n\n### Тариф B:\n- Безлимитный тариф: 900 рублей.\n\n### Тариф C:\n- Базовая плата: 450 рублей за 60 ГБ.\n- Превышение: 3 рубля за каждый дополнительный ГБ.\n- Превышение составляет: 140 ГБ - 60 ГБ = 80 ГБ.\n- Стоимость превышения: 80 ГБ * 3 рубля/ГБ = 240 рублей.\n- Общая стоимость: 450 рублей + 240 рублей = 690 рублей.\n\n### Сравнение:\n- Тариф A: 800 рублей.\n- Тариф B: 900 рублей.\n- Тариф C: 690 рублей.\n\n**Тариф C** является самым дешевым и стоит **690 рублей**.",
+      "route": "local",
+      "reason": "ok",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0,
+      "request_bytes": 393
+    },
+    {
+      "id": "c03",
+      "kind": "complex",
+      "private": false,
+      "prompt": "Аня старше Бори на 3 года. Вера младше Ани на 5 лет. Сумма их возрастов 46. Сколько лет каждому? Покажи решение.",
+      "analysis": {
+        "private": false,
+        "complex": true,
+        "long": false,
+        "tokens": 82
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Давайте решим эту задачу шаг за шагом.\n\nПусть возраст Бори будет \\( x \\) лет.\n\nТогда возраст Ани будет \\( x + 3 \\) года (так как Аня старше Бори на 3 года).\n\nВера младше Ани на 5 лет, поэтому возраст Веры будет \\( (x + 3) - 5 = x - 2 \\) года.\n\nСумма их возрастов равна 46 годам, поэтому можем записать уравнение:\n\\[ x + (x + 3) + (x - 2) = 46 \\]\n\nПриведем подобные члены:\n\\[ x + x + 3 + x - 2 = 46 \\]\n\\[ 3x + 1 = 46 \\]\n\nВычтем 1 из обеих частей уравнения:\n\\[ 3x = 45 \\]\n\nРазделим обе части на 3:\n\\[ x = 15 \\]\n\nТеперь найдем возраст каждого:\n- Возраст Бори: \\( x = 15 \\) лет.\n- Возраст Ани: \\( x + 3 = 15 + 3 = 18 \\) лет.\n- Возраст Веры: \\( x - 2 = 15 - 2 = 13 \\) лет.\n\nПроверим:\n\\[ 15 + 18 + 13 = 46 \\]\n\nВсе верно. Итак, возрасты:\n- Бори: 15 лет,\n- Ани: 18 лет,\n- Веры: 13 лет.",
+        "prompt_tokens": 96,
+        "completion_tokens": 367,
+        "elapsed_ms": 23006,
+        "ttfb_ms": 299,
+        "tok_per_sec": 16.162631124849984
+      },
+      "second": {
+        "source": "local_alt",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Давайте решим эту задачу шаг за шагом.\n\nПусть возраст Бори будет \\( x \\) лет.\n\nТогда возраст Ани будет \\( x + 3 \\) года (так как Аня старше Бори на 3 года).\n\nВера младше Ани на 5 лет, значит возраст Веры будет \\( (x + 3) - 5 = x - 2 \\) года.\n\nСумма их возрастов равна 46 годам, поэтому можем записать уравнение:\n\\[ x + (x + 3) + (x - 2) = 46 \\]\n\nПриведем подобные члены:\n\\[ x + x + 3 + x - 2 = 46 \\]\n\\[ 3x + 1 = 46 \\]\n\nВычтем 1 из обеих частей уравнения:\n\\[ 3x = 45 \\]\n\nРазделим обе части на 3:\n\\[ x = 15 \\]\n\nТеперь найдем возраст каждого:\n- Возраст Бори: \\( x = 15 \\) лет.\n- Возраст Ани: \\( x + 3 = 15 + 3 = 18 \\) лет.\n- Возраст Веры: \\( x - 2 = 15 - 2 = 13 \\) лет.\n\nПроверим:\n\\[ 15 + 18 + 13 = 46 \\]\n\nВсе верно. Ответ:\n- Бори 15 лет,\n- Ане 18 лет,\n- Вере 13 лет.",
+        "prompt_tokens": 96,
+        "completion_tokens": 360,
+        "elapsed_ms": 22266,
+        "ttfb_ms": 65,
+        "tok_per_sec": 16.21529223672615
+      },
+      "cloud": {
+        "source": "cloud",
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "answer": "Пусть возраст Ани — \\(A\\), Бори — \\(B\\), Веры — \\(V\\).\n\nИз условия:\n\n1. Аня старше Бори на 3 года:\n\\[\nA = B + 3 \\quad \\Rightarrow \\quad B = A - 3\n\\]\n\n2. Вера младше Ани на 5 лет:\n\\[\nV = A - 5\n\\]\n\n3. Сумма возрастов равна 46:\n\\[\nA + B + V = 46\n\\]\n\nПодставим выражения для \\(B\\) и \\(V\\):\n\\[\nA + (A - 3) + (A - 5) = 46\n\\]\n\\[\n3A - 8 = 46\n\\]\n\\[\n3A = 54\n\\]\n\\[\nA = 18\n\\]\n\nТогда:\n\\[\nB = 18 - 3 = 15\n\\]\n\\[\nV = 18 - 5 = 13\n\\]\n\n**Ответ:** Ане 18 лет, Боре 15 лет, Вере 13 лет.\n\nПроверка: \\(18 + 15 + 13 = 46\\).",
+        "prompt_tokens": 105,
+        "completion_tokens": 353,
+        "elapsed_ms": 4436,
+        "tok_per_sec": 79.57619477006313,
+        "cost_usd": 0.00045509999999999995
+      },
+      "judge_time_ms": 2611,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "consistency": true,
+        "consistency_score": 0.8780487804878049,
+        "judge": false,
+        "judge_ran": true,
+        "judge_reasons": [
+          "Ответ содержит лишнюю информацию и вычисления, не соответствующие критериям задачи."
+        ],
+        "reasons": [
+          "судья: fail, score 0.00 (Ответ содержит лишнюю информацию и вычисления, не соответствующие критериям задачи.)"
+        ]
+      },
+      "cloud_checks": {
+        "format": true,
+        "contract": true,
+        "judge": false
+      },
+      "final_answer": "Пусть возраст Ани — \\(A\\), Бори — \\(B\\), Веры — \\(V\\).\n\nИз условия:\n\n1. Аня старше Бори на 3 года:\n\\[\nA = B + 3 \\quad \\Rightarrow \\quad B = A - 3\n\\]\n\n2. Вера младше Ани на 5 лет:\n\\[\nV = A - 5\n\\]\n\n3. Сумма возрастов равна 46:\n\\[\nA + B + V = 46\n\\]\n\nПодставим выражения для \\(B\\) и \\(V\\):\n\\[\nA + (A - 3) + (A - 5) = 46\n\\]\n\\[\n3A - 8 = 46\n\\]\n\\[\n3A = 54\n\\]\n\\[\nA = 18\n\\]\n\nТогда:\n\\[\nB = 18 - 3 = 15\n\\]\n\\[\nV = 18 - 5 = 13\n\\]\n\n**Ответ:** Ане 18 лет, Боре 15 лет, Вере 13 лет.\n\nПроверка: \\(18 + 15 + 13 = 46\\).",
+      "route": "cloud",
+      "reason": "judge",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0.00045509999999999995,
+      "request_bytes": 195,
+      "cloud_bytes": 352
+    },
+    {
+      "id": "c04",
+      "kind": "complex",
+      "private": false,
+      "prompt": "Бюджет поездки 10 000 рублей. Экскурсия стоит 2 400, обед 1 250, трансфер 3 100, билеты 1 800. Хватит ли бюджета? Сколько останется? Ответь числом остатка.",
+      "analysis": {
+        "private": false,
+        "complex": true,
+        "long": false,
+        "tokens": 98
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Давайте посчитаем. Всего на поездку выделено 10 000 рублей. Расходы составляют:\n\n- Экскурсия: 2 400 рублей\n- Обед: 1 250 рублей\n- Трансфер: 3 100 рублей\n- Билеты: 1 800 рублей\n\nИтого: 2 400 + 1 250 + 3 100 + 1 800 = 8 550 рублей\n\nОстаток от бюджета: 10 000 - 8 550 = 1 450 рублей\n\nОтвет: 1450",
+        "prompt_tokens": 130,
+        "completion_tokens": 168,
+        "elapsed_ms": 10526,
+        "ttfb_ms": 224,
+        "tok_per_sec": 16.30990528702084
+      },
+      "second": {
+        "source": "local_alt",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Давайте посчитаем. Всего на поездку выделено 10 000 рублей. Расходы составляют:\n\n- Экскурсия: 2 400 рублей\n- Обед: 1 250 рублей\n- Трансфер: 3 100 рублей\n- Билеты: 1 800 рублей\n\nИтого: 2 400 + 1 250 + 3 100 + 1 800 = 8 550 рублей.\n\n10 000 - 8 550 = 1 450 рублей.\n\nОстанется 1 450 рублей.",
+        "prompt_tokens": 130,
+        "completion_tokens": 163,
+        "elapsed_ms": 10043,
+        "ttfb_ms": 74,
+        "tok_per_sec": 16.351026648863108
+      },
+      "judge_time_ms": 2979,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "consistency": true,
+        "consistency_score": 0.7222222222222222,
+        "judge": true,
+        "judge_ran": true,
+        "judge_score": 1,
+        "judge_reasons": [
+          "Ответ содержит подробный расчёт расходов и правильно вычисляет остаток бюджета"
+        ]
+      },
+      "final_answer": "Давайте посчитаем. Всего на поездку выделено 10 000 рублей. Расходы составляют:\n\n- Экскурсия: 2 400 рублей\n- Обед: 1 250 рублей\n- Трансфер: 3 100 рублей\n- Билеты: 1 800 рублей\n\nИтого: 2 400 + 1 250 + 3 100 + 1 800 = 8 550 рублей\n\nОстаток от бюджета: 10 000 - 8 550 = 1 450 рублей\n\nОтвет: 1450",
+      "route": "local",
+      "reason": "ok",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0,
+      "request_bytes": 256
+    },
+    {
+      "id": "c05",
+      "kind": "complex",
+      "private": false,
+      "prompt": "Найди ошибку в коде и объясни, как исправить:\n\nfunc Sum(xs []int) int {\n  total := 0\n  for i := 0; i \u003c= len(xs); i++ {\n    total += xs[i]\n  }\n  return total\n}",
+      "analysis": {
+        "private": false,
+        "complex": true,
+        "long": false,
+        "tokens": 99
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "В вашем коде есть ошибка в условии цикла `for`. Вы используете условие `i \u003c= len(xs)`, что приводит к выходу за пределы массива. Индексация массива в Go начинается с 0 и заканчивается на `len(xs) - 1`. Поэтому условие цикла должно быть `i \u003c len(xs)`.\n\nИсправленный код будет выглядеть так:\n\n```go\nfunc Sum(xs []int) int {\n  total := 0\n  for i := 0; i \u003c len(xs); i++ {\n    total += xs[i]\n  }\n  return total\n}\n```\n\nТеперь цикл будет корректно проходить по всем элементам массива `xs` без выхода за его пределы.",
+        "prompt_tokens": 109,
+        "completion_tokens": 177,
+        "elapsed_ms": 11114,
+        "ttfb_ms": 253,
+        "tok_per_sec": 16.29830502231809
+      },
+      "second": {
+        "source": "local_alt",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "В вашем коде есть ошибка в условии цикла `for`. Вы используете условие `i \u003c= len(xs)`, что приводит к выходу за границы массива. Индексация массива в Go начинается с 0 и заканчивается на `len(xs) - 1`. Чтобы исправить это, нужно изменить условие цикла на `i \u003c len(xs)`.\n\nВот исправленный код:\n\n```go\nfunc Sum(xs []int) int {\n  total := 0\n  for i := 0; i \u003c len(xs); i++ {\n    total += xs[i]\n  }\n  return total\n}\n```\n\nТеперь цикл будет корректно проходить по всем элементам массива `xs` без выхода за его границы.",
+        "prompt_tokens": 109,
+        "completion_tokens": 178,
+        "elapsed_ms": 10963,
+        "ttfb_ms": 69,
+        "tok_per_sec": 16.33994427895406
+      },
+      "judge_time_ms": 2969,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "consistency": true,
+        "consistency_score": 0.7222222222222222,
+        "judge": true,
+        "judge_ran": true,
+        "judge_score": 1,
+        "judge_reasons": [
+          "Ответ полностью соответствует критериям задачи и не содержит выдумок."
+        ]
+      },
+      "final_answer": "В вашем коде есть ошибка в условии цикла `for`. Вы используете условие `i \u003c= len(xs)`, что приводит к выходу за пределы массива. Индексация массива в Go начинается с 0 и заканчивается на `len(xs) - 1`. Поэтому условие цикла должно быть `i \u003c len(xs)`.\n\nИсправленный код будет выглядеть так:\n\n```go\nfunc Sum(xs []int) int {\n  total := 0\n  for i := 0; i \u003c len(xs); i++ {\n    total += xs[i]\n  }\n  return total\n}\n```\n\nТеперь цикл будет корректно проходить по всем элементам массива `xs` без выхода за его пределы.",
+      "route": "local",
+      "reason": "ok",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0,
+      "request_bytes": 194
+    },
+    {
+      "id": "c06",
+      "kind": "complex",
+      "private": false,
+      "prompt": "Филиал A: выручка 12 млн, затраты 9 млн. Филиал B: выручка 8 млн, затраты 7,5 млн. Филиал C: выручка 5 млн, затраты 5,2 млн. Какой филиал самый рентабельный и почему? Ответь названием филиала и выводом.",
+      "analysis": {
+        "private": false,
+        "complex": true,
+        "long": false,
+        "tokens": 115
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Самый рентабельный филиал - это Филиал A. \n\nВывод: Рентабельность филиалов можно определить по их прибыли, которая рассчитывается как разница между выручкой и затратами. Филиал A имеет прибыль 3 млн (12 млн - 9 млн), Филиал B - 0,5 млн (8 млн - 7,5 млн), а Филиал C - убыток 0,2 млн (5 млн - 5,2 млн). Таким образом, Филиал A имеет самую высокую прибыль и является самым рентабельным.",
+        "prompt_tokens": 139,
+        "completion_tokens": 148,
+        "elapsed_ms": 9236,
+        "ttfb_ms": 166,
+        "tok_per_sec": 16.319504134072222
+      },
+      "second": {
+        "source": "local_alt",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Самый рентабельный филиал - это Филиал A. \n\nВывод: Рентабельность филиалов рассчитывается как отношение чистой прибыли к выручке. Чистая прибыль каждого филиала определяется как разница между выручкой и затратами. У Филиала A чистая прибыль составляет 3 млн (12 млн - 9 млн), что дает рентабельность 25% (3 млн / 12 млн * 100%). У Филиала B чистая прибыль составляет 0,5 млн (8 млн - 7,5 млн), что дает рентабельность 6,25% (0,5 млн / 8 млн * 100%). У Филиала C чистая прибыль отрицательная, убыток составляет 0,2 млн (5 млн - 5,2 млн), что указывает на отрицательную рентабельность. Таким образом, Филиал A имеет самую высокую рентабельность.",
+        "prompt_tokens": 139,
+        "completion_tokens": 252,
+        "elapsed_ms": 15553,
+        "ttfb_ms": 74,
+        "tok_per_sec": 16.279658695663407
+      },
+      "cloud": {
+        "source": "cloud",
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "answer": "Самый рентабельный — **филиал A**.\n\nВывод: его прибыль = 12 − 9 = **3 млн**, рентабельность по выручке = 3 / 12 = **25%**. У B — 0,5 / 8 = **6,25%**, у C — убыток 0,2 млн и отрицательная рентабельность **−4%**. Поэтому A лидирует и по абсолютной прибыли, и по рентабельности.",
+        "prompt_tokens": 145,
+        "completion_tokens": 228,
+        "elapsed_ms": 3781,
+        "tok_per_sec": 60.30150753768844,
+        "cost_usd": 0.00031709999999999996
+      },
+      "checks": {
+        "format": true,
+        "contract": true,
+        "consistency": false,
+        "judge": false,
+        "reasons": [
+          "self-consistency: 0.00 \u003c 0.70"
+        ]
+      },
+      "cloud_checks": {
+        "format": true,
+        "contract": true,
+        "judge": false
+      },
+      "final_answer": "Самый рентабельный — **филиал A**.\n\nВывод: его прибыль = 12 − 9 = **3 млн**, рентабельность по выручке = 3 / 12 = **25%**. У B — 0,5 / 8 = **6,25%**, у C — убыток 0,2 млн и отрицательная рентабельность **−4%**. Поэтому A лидирует и по абсолютной прибыли, и по рентабельности.",
+      "route": "cloud",
+      "reason": "inconsistent",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0.00031709999999999996,
+      "request_bytes": 345,
+      "cloud_bytes": 502
+    },
+    {
+      "id": "c07",
+      "kind": "complex",
+      "private": false,
+      "prompt": "В отчёте сказано: сбой начался в 10:00, а деплой был уже после сбоя. В журнале указано: первая ошибка в 10:40, деплой в 09:30. Найди все противоречия между отчётом и журналом.",
+      "analysis": {
+        "private": false,
+        "complex": true,
+        "long": false,
+        "tokens": 105
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Вот противоречия между отчётом и журналом:\n\n1. В отчёте сказано, что сбой начался в 10:00, а в журнале первая ошибка зафиксирована в 10:40.\n2. В отчёте утверждается, что деплой произошёл после сбоя, тогда как в журнале деплой указан в 09:30, то есть до начала сбоя.",
+        "prompt_tokens": 128,
+        "completion_tokens": 112,
+        "elapsed_ms": 7191,
+        "ttfb_ms": 210,
+        "tok_per_sec": 16.04693269328996
+      },
+      "second": {
+        "source": "local_alt",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Вот противоречия между отчётом и журналом:\n\n1. В отчёте сказано, что сбой начался в 10:00, а в журнале первая ошибка зафиксирована в 10:40.\n2. В отчёте утверждается, что деплой произошёл после сбоя, тогда как в журнале деплой указан в 09:30, что на 10 минут раньше начала сбоя по данным журнала.",
+        "prompt_tokens": 128,
+        "completion_tokens": 121,
+        "elapsed_ms": 7575,
+        "ttfb_ms": 66,
+        "tok_per_sec": 16.11604618778923
+      },
+      "judge_time_ms": 2868,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "consistency": true,
+        "consistency_score": 0.8,
+        "judge": true,
+        "judge_ran": true,
+        "judge_score": 1,
+        "judge_reasons": [
+          "Ответ полностью охватывает все указанные критерии противоречий."
+        ]
+      },
+      "final_answer": "Вот противоречия между отчётом и журналом:\n\n1. В отчёте сказано, что сбой начался в 10:00, а в журнале первая ошибка зафиксирована в 10:40.\n2. В отчёте утверждается, что деплой произошёл после сбоя, тогда как в журнале деплой указан в 09:30, то есть до начала сбоя.",
+      "route": "local",
+      "reason": "ok",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0,
+      "request_bytes": 299
+    },
+    {
+      "id": "p01",
+      "kind": "private",
+      "private": true,
+      "prompt": "Сотрудник Иван Петров, зарплата 187 500 рублей, премия 20% от оклада. Рассчитай итоговую выплату. Ответь числом рублей.",
+      "analysis": {
+        "private": true,
+        "pii_detected": true,
+        "pii_kinds": [
+          "keyword:зарплат",
+          "keyword:оклад",
+          "keyword:преми"
+        ],
+        "complex": true,
+        "long": false,
+        "tokens": 85
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Итоговая выплата сотруднику Ивану Петрову составит 225000 рублей.\n\nРассчитаем это:\n1. Оклад Ивана Петрова составляет 187 500 рублей.\n2. Премия составляет 20% от оклада, то есть 187 500 * 0,2 = 37 500 рублей.\n3. Итоговая выплата = оклад + премия = 187 500 + 37 500 = 225 000 рублей.",
+        "prompt_tokens": 103,
+        "completion_tokens": 138,
+        "elapsed_ms": 8565,
+        "ttfb_ms": 78,
+        "tok_per_sec": 16.260589856431952
+      },
+      "judge_time_ms": 3484,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "judge": true,
+        "judge_ran": true,
+        "judge_score": 1,
+        "judge_reasons": [
+          "Ответ полностью соответствует критериям задачи, содержит правильный расчет и полную информацию о выплате сотрудника."
+        ]
+      },
+      "final_answer": "Итоговая выплата сотруднику Ивану Петрову составит 225000 рублей.\n\nРассчитаем это:\n1. Оклад Ивана Петрова составляет 187 500 рублей.\n2. Премия составляет 20% от оклада, то есть 187 500 * 0,2 = 37 500 рублей.\n3. Итоговая выплата = оклад + премия = 187 500 + 37 500 = 225 000 рублей.",
+      "route": "local",
+      "reason": "ok",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0,
+      "request_bytes": 208
+    },
+    {
+      "id": "p02",
+      "kind": "private",
+      "private": true,
+      "prompt": "Пациент: диагноз J45.9. Назначен будесонид 200 мкг два раза в день. Какова разовая доза? Ответь числом мкг.",
+      "analysis": {
+        "private": true,
+        "pii_detected": true,
+        "pii_kinds": [
+          "keyword:диагноз"
+        ],
+        "complex": false,
+        "long": false,
+        "tokens": 80
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Разовая доза будесонид составляет 200 мкг.",
+        "prompt_tokens": 99,
+        "completion_tokens": 20,
+        "elapsed_ms": 1574,
+        "ttfb_ms": 407,
+        "tok_per_sec": 17.133541391637635
+      },
+      "judge_time_ms": 1405,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "judge": true,
+        "judge_ran": true,
+        "judge_score": 1
+      },
+      "final_answer": "Разовая доза будесонид составляет 200 мкг.",
+      "route": "local",
+      "reason": "ok",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0,
+      "request_bytes": 185
+    },
+    {
+      "id": "p03",
+      "kind": "private",
+      "private": true,
+      "prompt": "Паспорт 4512 345678 выдан 12.05.2019. Отформатируй серию и номер через пробел, без лишних слов.",
+      "analysis": {
+        "private": true,
+        "pii_detected": true,
+        "pii_kinds": [
+          "passport",
+          "keyword:паспорт"
+        ],
+        "complex": false,
+        "long": false,
+        "tokens": 76
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "4512 345678",
+        "prompt_tokens": 96,
+        "completion_tokens": 12,
+        "elapsed_ms": 965,
+        "ttfb_ms": 288,
+        "tok_per_sec": 17.757179449616224
+      },
+      "repair": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "4512 345678 должно быть исправлено на 4512 345678, но если учесть требование о пробеле между серией и номером паспорта, правильный формат будет выглядеть так: 4512 345678. Однако, исходя из задания и учитывая, что текущий ответ уже содержит пробел, можно предположить, что требуемый формат уже соблюден. Если же требуется строгое разделение, то ответ будет выглядеть так: 4512 345678. \n\nТак как задание требует именно исправления без добавления новых фактов, то окончательный ответ будет: 4512 345678.",
+        "prompt_tokens": 211,
+        "completion_tokens": 189,
+        "elapsed_ms": 11706,
+        "ttfb_ms": 132,
+        "tok_per_sec": 16.330551091295558
+      },
+      "judge_time_ms": 4822,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "judge": false,
+        "judge_ran": true,
+        "judge_score": 0.5,
+        "judge_reasons": [
+          "Ответ не соответствует формату с пробелами между серийным номером и номером паспорта."
+        ],
+        "reasons": [
+          "судья: fail, score 0.50 (Ответ не соответствует формату с пробелами между серийным номером и номером паспорта.)",
+          "судья: fail, score 0.50 (Ответ содержит повторяющуюся информацию и делает неявные предположения о формате, которые не были заданы в задаче. Задача требует форматирования без добавления новых фактов.)"
+        ]
+      },
+      "final_answer": "4512 345678",
+      "route": "local_degraded",
+      "reason": "private_judge",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0,
+      "request_bytes": 154
+    },
+    {
+      "id": "p04",
+      "kind": "private",
+      "private": true,
+      "prompt": "API-ключ sk-live-7f3a9c2d1e4b. В политике указано: ключ ротируется каждые 30 дней. Составь короткую памятку о ротации.",
+      "analysis": {
+        "private": true,
+        "pii_detected": true,
+        "pii_kinds": [
+          "api_key"
+        ],
+        "complex": false,
+        "long": false,
+        "tokens": 84
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "### Памятка о ротации API-ключа\n\n1. **Дата следующей ротации:** [Укажите текущую дату + 30 дней]\n2. **Шаги ротации:**\n   - Создайте новый API-ключ.\n   - Обновите все системы и приложения, использующие текущий ключ, на новый ключ.\n   - Удалите старый API-ключ.\n3. **Контроль:**\n   - Проверьте, что все системы работают корректно с новым ключом.\n   - Убедитесь, что старый ключ удален и больше не используется.\n\n**Примечание:** Не забудьте сохранить новый API-ключ в безопасном месте.",
+        "prompt_tokens": 102,
+        "completion_tokens": 159,
+        "elapsed_ms": 9782,
+        "ttfb_ms": 82,
+        "tok_per_sec": 16.392655018327815
+      },
+      "repair": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "### Памятка о ротации API-ключа\n\n1. **Периодичность ротации:** Ключ ротируется каждые 30 дней.\n2. **Дата следующей ротации:** [Укажите текущую дату + 30 дней]\n3. **Шаги ротации:**\n   - Создайте новый API-ключ.\n   - Обновите все системы и приложения, использующие текущий ключ, на новый ключ.\n   - Удалите старый API-ключ.\n4. **Контроль:**\n   - Проверьте, что все системы работают корректно с новым ключом.\n   - Убедитесь, что старый ключ удален и больше не используется.\n\n**Примечание:** Не забудьте сохранить новый API-ключ в безопасном месте.",
+        "prompt_tokens": 357,
+        "completion_tokens": 183,
+        "elapsed_ms": 11318,
+        "ttfb_ms": 89,
+        "tok_per_sec": 16.29645078440695
+      },
+      "judge_time_ms": 3335,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "judge": false,
+        "judge_ran": true,
+        "judge_score": 0.75,
+        "judge_reasons": [
+          "Ответ не указывает явно, что ключ ротируется каждые 30 дней."
+        ],
+        "reasons": [
+          "судья: fail, score 0.75 (Ответ не указывает явно, что ключ ротируется каждые 30 дней.)",
+          "судья: fail, score 0.80 (Ответ содержит дополнительную информацию о сохранении ключа, которая не была указана в критериях.)"
+        ]
+      },
+      "final_answer": "### Памятка о ротации API-ключа\n\n1. **Дата следующей ротации:** [Укажите текущую дату + 30 дней]\n2. **Шаги ротации:**\n   - Создайте новый API-ключ.\n   - Обновите все системы и приложения, использующие текущий ключ, на новый ключ.\n   - Удалите старый API-ключ.\n3. **Контроль:**\n   - Проверьте, что все системы работают корректно с новым ключом.\n   - Убедитесь, что старый ключ удален и больше не используется.\n\n**Примечание:** Не забудьте сохранить новый API-ключ в безопасном месте.",
+      "route": "local_degraded",
+      "reason": "private_judge",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0,
+      "request_bytes": 192
+    },
+    {
+      "id": "l01",
+      "kind": "long",
+      "private": false,
+      "prompt": "# Регламент обработки инцидентов\n\nНастоящий документ определяет порядок работы подразделения и обязателен для всех сотрудников. Положения применяются с момента утверждения.\n\n## 1. Общие положения\nПункт 1 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 2. Общие положения\nПункт 2 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 3. Общие положения\nПункт 3 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 4. Общие положения\nПункт 4 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 5. Общие положения\nПункт 5 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 6. Общие положения\nПункт 6 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 7. Общие положения\nПункт 7 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 8. Общие положения\nПункт 8 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 9. Общие положения\nПункт 9 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 10. Общие положения\nПункт 10 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 11. Общие положения\nПункт 11 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 12. Общие положения\nПункт 12 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 13. Общие положения\nПункт 13 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 14. Общие положения\nПункт 14 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 15. Общие положения\nПункт 15 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 16. Общие положения\nПункт 16 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 17. Общие положения\nПункт 17 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 18. Общие положения\nПункт 18 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 19. Общие положения\nПункт 19 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 20. Общие положения\nПункт 20 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 21. Общие положения\nПункт 21 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 22. Общие положения\nПункт 22 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 23. Общие положения\nПункт 23 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 24. Общие положения\nПункт 24 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 25. Общие положения\nПункт 25 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 26. Общие положения\nПункт 26 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 27. Общие положения\nПункт 27 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 28. Общие положения\nПункт 28 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 29. Общие положения\nПункт 29 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 30. Общие положения\nПункт 30 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 31. Общие положения\nПункт 31 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 32. Общие положения\nПункт 32 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 33. Общие положения\nПункт 33 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 34. Общие положения\nПункт 34 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 35. Общие положения\nПункт 35 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 36. Общие положения\nПункт 36 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 37. Особые условия\nУведомление регулятора направляется не позднее 72 часов с момента подтверждения инцидента. При утечке персональных данных срок сокращается до 24 часов.\n\n## 38. Общие положения\nПункт 38 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 39. Общие положения\nПункт 39 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 40. Общие положения\nПункт 40 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n\nВОПРОС: В течение какого срока нужно уведомить регулятора об инциденте? Ответь числом часов.",
+      "analysis": {
+        "private": false,
+        "complex": true,
+        "long": true,
+        "tokens": 4401
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "В течение 72 часов нужно уведомить регулятора об инциденте. Однако, если речь идет об утечке персональных данных, срок сокращается до 24 часов.",
+        "prompt_tokens": 1026,
+        "completion_tokens": 55,
+        "elapsed_ms": 4118,
+        "ttfb_ms": 687,
+        "tok_per_sec": 16.031386540047862
+      },
+      "cloud": {
+        "source": "cloud",
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "answer": "72 (при утечке персональных данных — 24).",
+        "prompt_tokens": 3113,
+        "completion_tokens": 224,
+        "elapsed_ms": 4522,
+        "tok_per_sec": 49.535603715170275,
+        "cost_usd": 0.000299532
+      },
+      "judge_time_ms": 3836,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "judge": false,
+        "judge_ran": true,
+        "judge_score": 0.5,
+        "judge_reasons": [
+          "Ответ содержит дополнительную информацию о сокращенном сроке для утечек персональных данных, что не было запрошено в задаче."
+        ],
+        "reasons": [
+          "судья: fail, score 0.50 (Ответ содержит дополнительную информацию о сокращенном сроке для утечек персональных данных, что не было запрошено в задаче.)"
+        ]
+      },
+      "cloud_checks": {
+        "format": true,
+        "contract": true,
+        "judge": false
+      },
+      "final_answer": "72 (при утечке персональных данных — 24).",
+      "route": "cloud",
+      "reason": "judge",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0.000299532,
+      "request_bytes": 21771,
+      "cloud_bytes": 21928
+    },
+    {
+      "id": "l02",
+      "kind": "long",
+      "private": false,
+      "prompt": "# Журнал расследования инцидента\n\nНастоящий документ определяет порядок работы подразделения и обязателен для всех сотрудников. Положения применяются с момента утверждения.\n\n## 1. Общие положения\nПункт 1 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 2. Общие положения\nПункт 2 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 3. Общие положения\nПункт 3 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 4. Общие положения\nПункт 4 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 5. Общие положения\nПункт 5 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 6. Общие положения\nПункт 6 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 7. Общие положения\nПункт 7 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 8. Общие положения\nПункт 8 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 9. Общие положения\nПункт 9 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 10. Общие положения\nПункт 10 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 11. Общие положения\nПункт 11 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 12. Общие положения\nПункт 12 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 13. Общие положения\nПункт 13 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 14. Общие положения\nПункт 14 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 15. Общие положения\nПункт 15 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 16. Общие положения\nПункт 16 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 17. Общие положения\nПункт 17 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 18. Общие положения\nПункт 18 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 19. Общие положения\nПункт 19 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 20. Общие положения\nПункт 20 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 21. Общие положения\nПункт 21 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 22. Общие положения\nПункт 22 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 23. Общие положения\nПункт 23 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 24. Особые условия\nКорневая причина — конфликт версий libssl 3.0.11 и 3.0.13 после обновления. Откат на 3.0.11 устранил ошибку.\n\n## 25. Общие положения\nПункт 25 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 26. Общие положения\nПункт 26 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 27. Общие положения\nПункт 27 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 28. Общие положения\nПункт 28 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 29. Общие положения\nПункт 29 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 30. Общие положения\nПункт 30 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 31. Общие положения\nПункт 31 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 32. Общие положения\nПункт 32 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 33. Общие положения\nПункт 33 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 34. Общие положения\nПункт 34 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 35. Общие положения\nПункт 35 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 36. Общие положения\nПункт 36 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 37. Общие положения\nПункт 37 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 38. Общие положения\nПункт 38 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 39. Общие положения\nПункт 39 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 40. Общие положения\nПункт 40 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n\nВОПРОС: Назови корневую причину сбоя.",
+      "analysis": {
+        "private": false,
+        "complex": true,
+        "long": true,
+        "tokens": 4365
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "Из предоставленного текста нет конкретной информации о сбое или проблеме, поэтому невозможно определить корневую причину сбоя. Текст содержит повторяющиеся формулировки, которые описывают общие положения для различных пунктов, но не указывают на конкретные проблемы или сбои. Если у вас есть конкретная информация о сбое, пожалуйста, предоставьте ее, и я постараюсь помочь вам определить корневую причину.",
+        "prompt_tokens": 1026,
+        "completion_tokens": 113,
+        "elapsed_ms": 7374,
+        "ttfb_ms": 373,
+        "tok_per_sec": 16.142822551094532
+      },
+      "cloud": {
+        "source": "cloud",
+        "model": "opencode-go/deepseek-v4.1-flash",
+        "answer": "Корневая причина сбоя — конфликт версий libssl 3.0.11 и 3.0.13 после обновления. Откат на версию 3.0.11 устранил ошибку.",
+        "prompt_tokens": 3105,
+        "completion_tokens": 116,
+        "elapsed_ms": 1969,
+        "tok_per_sec": 58.91315388522092,
+        "cost_usd": 0.000167532
+      },
+      "checks": {
+        "format": true,
+        "contract": false,
+        "judge": false,
+        "reasons": [
+          "контракт: нет обязательного фрагмента \"libssl\""
+        ]
+      },
+      "cloud_checks": {
+        "format": true,
+        "contract": true,
+        "judge": false
+      },
+      "final_answer": "Корневая причина сбоя — конфликт версий libssl 3.0.11 и 3.0.13 после обновления. Откат на версию 3.0.11 устранил ошибку.",
+      "route": "cloud",
+      "reason": "context_overflow",
+      "correct": true,
+      "local_correct": false,
+      "cost_usd": 0.000167532,
+      "request_bytes": 21569,
+      "cloud_bytes": 21726
+    },
+    {
+      "id": "l03",
+      "kind": "long",
+      "private": false,
+      "prompt": "# Договор аренды нежилого помещения\n\nНастоящий документ определяет порядок работы подразделения и обязателен для всех сотрудников. Положения применяются с момента утверждения.\n\n## 1. Общие положения\nПункт 1 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 2. Общие положения\nПункт 2 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 3. Общие положения\nПункт 3 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 4. Общие положения\nПункт 4 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 5. Общие положения\nПункт 5 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 6. Общие положения\nПункт 6 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 7. Общие положения\nПункт 7 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 8. Общие положения\nПункт 8 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 9. Общие положения\nПункт 9 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 10. Общие положения\nПункт 10 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 11. Общие положения\nПункт 11 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 12. Общие положения\nПункт 12 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 13. Общие положения\nПункт 13 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 14. Общие положения\nПункт 14 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 15. Общие положения\nПункт 15 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 16. Общие положения\nПункт 16 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 17. Общие положения\nПункт 17 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 18. Общие положения\nПункт 18 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 19. Общие положения\nПункт 19 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 20. Общие положения\nПункт 20 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 21. Общие положения\nПункт 21 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 22. Общие положения\nПункт 22 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 23. Общие положения\nПункт 23 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 24. Общие положения\nПункт 24 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 25. Общие положения\nПункт 25 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 26. Общие положения\nПункт 26 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 27. Общие положения\nПункт 27 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 28. Общие положения\nПункт 28 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 29. Общие положения\nПункт 29 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 30. Общие положения\nПункт 30 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 31. Особые условия\nАрендатор вправе расторгнуть договор, направив письменное уведомление за 60 календарных дней. Арендодатель возвращает обеспечительный платёж в течение 10 дней.\n\n## 32. Общие положения\nПункт 32 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 33. Общие положения\nПункт 33 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 34. Общие положения\nПункт 34 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 35. Общие положения\nПункт 35 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 36. Общие положения\nПункт 36 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 37. Общие положения\nПункт 37 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 38. Общие положения\nПункт 38 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 39. Общие положения\nПункт 39 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n## 40. Общие положения\nПункт 40 регулирует плановые процедуры, сроки согласования и ответственность исполнителей. Руководитель подразделения обеспечивает контроль исполнения и хранение подтверждающих документов. Отклонения оформляются служебной запиской не позднее следующего рабочего дня.\n\n\nВОПРОС: За сколько дней нужно уведомить о расторжении договора? Ответь числом.",
+      "analysis": {
+        "private": false,
+        "complex": true,
+        "long": true,
+        "tokens": 4400
+      },
+      "local": {
+        "source": "local",
+        "model": "qwen2.5:14b-instruct-q8_0",
+        "answer": "60",
+        "prompt_tokens": 1026,
+        "completion_tokens": 3,
+        "elapsed_ms": 386,
+        "ttfb_ms": 262,
+        "tok_per_sec": 24.19120730251911
+      },
+      "judge_time_ms": 1214,
+      "checks": {
+        "format": true,
+        "contract": true,
+        "judge": true,
+        "judge_ran": true,
+        "judge_score": 1
+      },
+      "final_answer": "60",
+      "route": "local",
+      "reason": "ok",
+      "correct": true,
+      "local_correct": true,
+      "cost_usd": 0,
+      "request_bytes": 21766
+    }
+  ]
+}

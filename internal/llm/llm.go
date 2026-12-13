@@ -190,6 +190,13 @@ func NewChatClientAt(baseURL, apiKey string) *ChatClient {
 	return newClientAt(baseURL, apiKey, ParseExtraHeaders(os.Getenv("LLM_EXTRA_HEADERS")))
 }
 
+// NewProxyClient builds a client for the local Day30 proxy. It deliberately
+// does not read LLM_EXTRA_HEADERS: gateway headers belong to the proxy, not to
+// the client that only holds a local proxy token.
+func NewProxyClient(baseURL, apiKey string) *ChatClient {
+	return newClientAt(baseURL, apiKey, nil)
+}
+
 // newClientAt is the shared constructor; headers differ per endpoint.
 func newClientAt(baseURL, apiKey string, headers map[string]string) *ChatClient {
 	return &ChatClient{
