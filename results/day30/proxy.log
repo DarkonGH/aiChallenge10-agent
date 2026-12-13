@@ -1,0 +1,2 @@
+2026/12/13 19:44:16 day30-proxy: 127.0.0.1:8090 -> https://opencode.ai/inference/openai/v1 (client token включён)
+2026/12/13 19:44:44 proxy: POST /v1/chat/completions -> 200, 762 bytes

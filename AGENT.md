@@ -66,6 +66,7 @@ cmd/mcp-forex/        MCP-сервер Coinbase spot и JSONL-журнала (д
 cmd/mcp-text/     MCP-сервер search → summarize → save_to_file (день 19)
 cmd/mcp-fetch/        локальный HTTP-fetch MCP (день 17)
 cmd/day30-hybrid/     гибрид: local-first, проверка, эскалация в облако (день 30)
+cmd/day30-proxy/      прокси к облаку: ключ только на сервере, клиент — с токеном
 memory_cmd.go         /memory, -memory-report, -import-memory
 profile_cmd.go        /profile: именованные профили, переключение, правка
 internal/agent/       цикл агента: Chat, стриминг, вызовы инструментов

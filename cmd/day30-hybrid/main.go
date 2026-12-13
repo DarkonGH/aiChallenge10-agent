@@ -1,6 +1,6 @@
 // Command day30-hybrid runs the local-first router: local model, code checks,
 // optional escalation to cloud. It supports a batch benchmark, a single -ask
-// request, an -offline run and an -all-cloud counterfactual.
+// request, an interactive REPL, an -offline run and an -all-cloud counterfactual.
 package main
 
 import (
@@ -10,13 +10,18 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
+	"net/http"
+	"net/url"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/DarkonGH/aiChallenge10-agent/internal/hybrid"
 	"github.com/DarkonGH/aiChallenge10-agent/internal/llm"
+	"github.com/DarkonGH/aiChallenge10-agent/internal/readline"
 )
 
 type config struct {
@@ -45,6 +50,7 @@ func main() {
 	outPath := flag.String("out", "", "куда сохранить JSON-отчёт")
 	logPath := flag.String("log", "", "дублировать консольный вывод в файл")
 	ask := flag.String("ask", "", "один запрос вместо файла")
+	interactive := flag.Bool("interactive", false, "интерактивный чат: ввод из stdin, /help, /offline, /online, /stats, /exit")
 	offline := flag.Bool("offline", false, "не обращаться в облако")
 	allCloud := flag.Bool("all-cloud", false, "контрфакт: все запросы в облако")
 	localModel := flag.String("local-model", "qwen2.5:14b-instruct-q8_0", "локальная модель Ollama")
@@ -59,12 +65,18 @@ func main() {
 	seed := flag.Int("seed", 42, "seed первого локального прогона")
 	seed2 := flag.Int("seed2", 43, "seed второго локального прогона")
 	timeout := flag.Duration("timeout", 180*time.Second, "таймаут одного запроса")
-	cloudURL := flag.String("cloud-url", "", "переопределить LLM_BASE_URL")
-	cloudKey := flag.String("cloud-key", "", "переопределить OPENAI_API_KEY")
+	cloudURL := flag.String("cloud-url", envOr("DAY30_PROXY_URL", "http://127.0.0.1:8090/v1"), "адрес прокси к облаку; ключ облака здесь не нужен")
+	cloudKey := flag.String("cloud-key", envOr("DAY30_PROXY_TOKEN", "local-proxy"), "локальный токен прокси, не ключ облака")
 	flag.Parse()
 
 	if *allCloud && *offline {
 		log.Fatal("day30-hybrid: -all-cloud и -offline несовместимы")
+	}
+	if *interactive && *allCloud {
+		log.Fatal("day30-hybrid: -interactive и -all-cloud несовместимы")
+	}
+	if *interactive && *ask != "" {
+		log.Fatal("day30-hybrid: -interactive и -ask несовместимы")
 	}
 
 	var w io.Writer = os.Stdout
@@ -91,24 +103,20 @@ func main() {
 		jm = *localModel
 	}
 
+	// The client talks only to the Day30 proxy. The cloud API key belongs to
+	// cmd/day30-proxy and is never read from this process's environment.
+	// Interactive mode prepares the proxy client even with -offline so
+	// /online can switch back without a restart.
 	var cloud *llm.ChatClient
-	if !*offline {
-		if *cloudURL != "" || *cloudKey != "" {
-			base, key := *cloudURL, *cloudKey
-			if base == "" {
-				base = os.Getenv("LLM_BASE_URL")
-			}
-			if key == "" {
-				key = os.Getenv("OPENAI_API_KEY")
-			}
-			cloud = llm.NewChatClientAt(base, key)
-		} else {
-			cloud = llm.NewChatClient()
+	if !*offline || *interactive {
+		base, key := strings.TrimSpace(*cloudURL), strings.TrimSpace(*cloudKey)
+		if base != "" && key != "" {
+			cloud = llm.NewProxyClient(base, key)
+			cloud.SetMaxTokens(*cloudMax)
 		}
-		if !cloud.Configured() && !*offline {
-			log.Fatal("day30-hybrid: облако не настроено (LLM_BASE_URL/OPENAI_API_KEY)")
+		if cloud == nil && !*offline {
+			log.Fatal("day30-hybrid: не задан прокси (DAY30_PROXY_URL/DAY30_PROXY_TOKEN)")
 		}
-		cloud.SetMaxTokens(*cloudMax)
 	}
 
 	cfg := config{
@@ -122,17 +130,52 @@ func main() {
 		JudgeScore:   *judgeThreshold,
 		Offline:      *offline,
 	}
+	if *interactive {
+		cfg.Mode = "interactive"
+	}
 	started := time.Now()
+	modeLabel := cfg.Mode
+	if *interactive {
+		if *offline {
+			modeLabel = "interactive · offline"
+		} else {
+			modeLabel = "interactive · online"
+		}
+	}
 	printf("=== Day30 · гибрид локально + облако ===\n")
-	printf("режим:     %s\n", cfg.Mode)
+	printf("режим:     %s\n", modeLabel)
 	printf("локальная: %s · ctx=%d · predict=%d\n", *localModel, *localCtx, *localPredict)
 	printf("судья:     %s · порог=%.2f · self-consistency=%.2f\n", jm, *judgeThreshold, *consistency)
 	if cloud != nil {
-		printf("облако:    %s\n", *cloudModel)
+		if *offline && *interactive {
+			printf("облако:    %s · прокси %s (настроено, выключено; /online включит)\n", *cloudModel, *cloudURL)
+		} else {
+			printf("облако:    %s · прокси %s\n", *cloudModel, *cloudURL)
+		}
 	} else {
 		printf("облако:    отключено\n")
 	}
 	printf("\n")
+
+	if *interactive {
+		if cloud == nil && !*offline {
+			log.Fatal("day30-hybrid: для интерактивного режима нужно облако или -offline")
+		}
+		runner := newHybridRunner(local, *localModel, jm, *cloudModel, *localCtx, *localPredict, *judgePredict, *cloudMax, *seed, *seed2, *consistency, *judgeThreshold, *offline, cloud)
+		printf("интерактивный режим: спросите что-нибудь или введите /help\n")
+		if *offline && cloud != nil {
+			printf("старт в offline; облако настроено и включится командой /online\n")
+		}
+		printf("\n")
+		cloudBase := strings.TrimSpace(*cloudURL)
+		results := runInteractive(ctx, runner, *timeout, cloud != nil, cloudBase, printf)
+		if *outPath != "" {
+			summary := hybrid.Summarize("interactive", results)
+			summary.DurationMS = time.Since(started).Milliseconds()
+			writeOutput(*outPath, cfg, started, time.Now(), summary, results, printf)
+		}
+		return
+	}
 
 	var reqs []hybrid.Request
 	if *ask != "" {
@@ -157,26 +200,7 @@ func main() {
 	if *allCloud {
 		results = runAllCloud(ctx, reqs, cloud, *cloudModel, *timeout, printf)
 	} else {
-		localGen := &hybrid.OllamaGenerator{
-			Client: local, Model: *localModel, NumCtx: *localCtx,
-			NumPredict: *localPredict, Temperature: 0, Seed: *seed, Label: "local",
-		}
-		altGen := &hybrid.OllamaGenerator{
-			Client: local, Model: *localModel, NumCtx: *localCtx,
-			NumPredict: *localPredict, Temperature: 0.2, Seed: *seed2, Label: "local_alt",
-		}
-		judge := &hybrid.OllamaJudge{
-			Client: local, Model: jm, NumCtx: *localCtx, NumPredict: *judgePredict,
-			Timeout: 90 * time.Second,
-		}
-		var cloudGen hybrid.Generator
-		if cloud != nil {
-			cloudGen = &hybrid.CloudGenerator{Client: cloud, Model: *cloudModel, MaxTokens: *cloudMax, Temperature: 0}
-		}
-		runner := hybrid.NewRunner(localGen, altGen, cloudGen, judge)
-		runner.Policy = hybrid.Policy{LocalCtx: *localCtx, Reserve: 400, ConsistencyThreshold: *consistency, Offline: *offline}
-		runner.JudgeThreshold = *judgeThreshold
-		runner.Offline = *offline
+		runner := newHybridRunner(local, *localModel, jm, *cloudModel, *localCtx, *localPredict, *judgePredict, *cloudMax, *seed, *seed2, *consistency, *judgeThreshold, *offline, cloud)
 
 		for i, req := range reqs {
 			rctx, cancel := context.WithTimeout(ctx, *timeout)
@@ -197,25 +221,53 @@ func main() {
 	printSummary(printf, summary)
 
 	if *outPath != "" {
-		out := output{
-			StartedAt:  started.Format(time.RFC3339),
-			FinishedAt: finished.Format(time.RFC3339),
-			Config:     cfg,
-			Summary:    summary,
-			Results:    results,
-		}
-		data, err := json.MarshalIndent(out, "", "  ")
-		if err != nil {
-			log.Fatalf("day30-hybrid: JSON: %v", err)
-		}
-		if err := os.MkdirAll(dirOf(*outPath), 0o755); err != nil {
-			log.Fatalf("day30-hybrid: каталог: %v", err)
-		}
-		if err := os.WriteFile(*outPath, append(data, '\n'), 0o644); err != nil {
-			log.Fatalf("day30-hybrid: запись: %v", err)
-		}
-		printf("\nJSON: %s\n", *outPath)
+		writeOutput(*outPath, cfg, started, finished, summary, results, printf)
 	}
+}
+
+func writeOutput(path string, cfg config, started, finished time.Time, summary hybrid.Summary, results []hybrid.Result, printf func(string, ...any)) {
+	out := output{
+		StartedAt:  started.Format(time.RFC3339),
+		FinishedAt: finished.Format(time.RFC3339),
+		Config:     cfg,
+		Summary:    summary,
+		Results:    results,
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		log.Fatalf("day30-hybrid: JSON: %v", err)
+	}
+	if err := os.MkdirAll(dirOf(path), 0o755); err != nil {
+		log.Fatalf("day30-hybrid: каталог: %v", err)
+	}
+	if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {
+		log.Fatalf("day30-hybrid: запись: %v", err)
+	}
+	printf("\nJSON: %s\n", path)
+}
+
+func newHybridRunner(local *llm.OllamaClient, localModel, judgeModel, cloudModel string, localCtx, localPredict, judgePredict, cloudMax, seed, seed2 int, consistency, judgeThreshold float64, offline bool, cloud *llm.ChatClient) *hybrid.Runner {
+	localGen := &hybrid.OllamaGenerator{
+		Client: local, Model: localModel, NumCtx: localCtx,
+		NumPredict: localPredict, Temperature: 0, Seed: seed, Label: "local",
+	}
+	altGen := &hybrid.OllamaGenerator{
+		Client: local, Model: localModel, NumCtx: localCtx,
+		NumPredict: localPredict, Temperature: 0.2, Seed: seed2, Label: "local_alt",
+	}
+	judge := &hybrid.OllamaJudge{
+		Client: local, Model: judgeModel, NumCtx: localCtx, NumPredict: judgePredict,
+		Timeout: 90 * time.Second,
+	}
+	var cloudGen hybrid.Generator
+	if cloud != nil {
+		cloudGen = &hybrid.CloudGenerator{Client: cloud, Model: cloudModel, MaxTokens: cloudMax, Temperature: 0}
+	}
+	runner := hybrid.NewRunner(localGen, altGen, cloudGen, judge)
+	runner.Policy = hybrid.Policy{LocalCtx: localCtx, Reserve: 400, ConsistencyThreshold: consistency, Offline: offline}
+	runner.JudgeThreshold = judgeThreshold
+	runner.Offline = offline
+	return runner
 }
 
 func runAllCloud(ctx context.Context, reqs []hybrid.Request, cloud *llm.ChatClient, model string, timeout time.Duration, printf func(string, ...any)) []hybrid.Result {
@@ -324,6 +376,305 @@ func printSummary(printf func(string, ...any), s hybrid.Summary) {
 		float64(s.LocalTimeMS)/1000, float64(s.JudgeTimeMS)/1000, float64(s.CloudTimeMS)/1000, float64(s.DurationMS)/1000)
 }
 
+func printInteractiveResult(printf func(string, ...any), r hybrid.Result) {
+	route := r.Route
+	if route == "local_degraded" {
+		route = "local (degraded)"
+	}
+	printf("\n")
+	if r.Private {
+		printf("приватный запрос: облако запрещено")
+		if len(r.Analysis.PIIKinds) > 0 {
+			printf(" (%s)", strings.Join(r.Analysis.PIIKinds, ", "))
+		}
+		printf("\n")
+	}
+	if r.Analysis.Long {
+		printf("длинный контекст: ~%d токенов, не помещается в локальное окно\n", r.Analysis.Tokens)
+	} else if r.Analysis.Complex && !r.Private {
+		printf("сложный запрос: два локальных прогона + consistency\n")
+	}
+	printf("маршрут: %s", route)
+	if r.Reason != "" && r.Reason != "ok" {
+		printf(" · причина: %s", r.Reason)
+	}
+	printf("\n")
+	printf("локально: %.1f с", float64(r.Local.ElapsedMS)/1000)
+	if r.Repair != nil {
+		printf(" · repair %.1f с", float64(r.Repair.ElapsedMS)/1000)
+	}
+	if r.Second != nil {
+		printf(" · второй прогон %.1f с", float64(r.Second.ElapsedMS)/1000)
+	}
+	if r.Cloud != nil {
+		printf(" · облако %.1f с, $%.6f", float64(r.Cloud.ElapsedMS)/1000, r.CostUSD)
+	}
+	printf("\n")
+
+	cons := "—"
+	if r.Checks.Consistency != nil {
+		cons = fmt.Sprintf("%s %.2f", boolLabel(*r.Checks.Consistency), r.Checks.ConsistencyScore)
+	}
+	judge := "—"
+	if r.Checks.JudgeRan {
+		judge = fmt.Sprintf("%s %.2f", boolLabel(r.Checks.Judge), r.Checks.JudgeScore)
+	}
+	printf("проверки: формат=%s контракт=%s consistency=%s судья=%s\n",
+		boolLabel(r.Checks.Format), boolLabel(r.Checks.Contract), cons, judge)
+	if len(r.Checks.Reasons) > 0 {
+		printf("причины проверок: %s\n", oneLine(strings.Join(r.Checks.Reasons, "; ")))
+	}
+	if r.Cloud != nil && r.Cloud.Error != "" {
+		printf("ошибка облака: %s\n", oneLine(r.Cloud.Error))
+	}
+	if r.Error != "" {
+		printf("ошибка: %s\n", oneLine(r.Error))
+	}
+
+	if r.Route == "cloud" && strings.TrimSpace(r.Local.Answer) != "" {
+		printf("\nлокальный ответ (не прошёл проверку):\n%s\n", strings.TrimSpace(r.Local.Answer))
+	}
+
+	answer := strings.TrimSpace(r.Final)
+	if answer == "" {
+		answer = "(пустой ответ)"
+	}
+	printf("\nитог:\n%s\n", answer)
+}
+
+func printInteractiveSummary(printf func(string, ...any), results []hybrid.Result, elapsed time.Duration) {
+	if len(results) == 0 {
+		printf("\nзапросов не было.\n")
+		return
+	}
+	s := hybrid.Summarize("interactive", results)
+	printf("\n=== ИТОГО ЗА СЕССИЮ ===\n")
+	printf("запросов:  %d\n", s.Total)
+	printf("локально:  %d (degraded %d), облако: %d\n", s.Local+s.LocalDegraded, s.LocalDegraded, s.Cloud)
+	if len(s.Escalations) > 0 {
+		printf("причины:   %s\n", joinCounts(s.Escalations))
+	}
+	if s.CloudCalls > 0 {
+		printf("стоимость: $%.6f, токены %d+%d\n", s.CloudCostUSD, s.CloudPromptTokens, s.CloudCompletion)
+	} else {
+		printf("стоимость: $0 (облако не вызывалось)\n")
+	}
+	kept := float64(0)
+	if s.RequestBytes > 0 {
+		kept = float64(s.LocalRequestBytesKept) * 100 / float64(s.RequestBytes)
+	}
+	printf("данные:    %.1f КБ из %.1f КБ промптов (%.0f%%) остались локально; в облако %.1f КБ\n",
+		float64(s.LocalRequestBytesKept)/1024, float64(s.RequestBytes)/1024, kept, float64(s.CloudBytesSent)/1024)
+	printf("время:     %.1f с\n", elapsed.Seconds())
+}
+
+func runInteractive(ctx context.Context, runner *hybrid.Runner, timeout time.Duration, cloudAvailable bool, cloudBase string, printf func(string, ...any)) []hybrid.Result {
+	start := time.Now()
+	histPath := filepath.Join(os.TempDir(), "day30-hybrid-history")
+	tty := stdinIsTerminal()
+	editor := readline.NewLineEditor(tty, histPath)
+	prompt := func() string {
+		if runner.Offline {
+			return "day30[offline]> "
+		}
+		if runner.CloudDown() {
+			return "day30[online, cloud down]> "
+		}
+		return "day30[online]> "
+	}
+
+	results := make([]hybrid.Result, 0)
+	for {
+		p := prompt()
+		if !tty {
+			printf("%s", p)
+		}
+		line, err := editor.Read(p)
+		if err != nil {
+			if err != io.EOF {
+				printf("\nввод: %v\n", err)
+			} else {
+				printf("\n")
+			}
+			break
+		}
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		cmd := strings.ToLower(line)
+		switch cmd {
+		case "/exit", "/quit", "/q":
+			printInteractiveSummary(printf, results, time.Since(start))
+			return results
+		case "/help", "/?":
+			printf(`команды:
+  /offline  — только локальная модель, облако запрещено
+  /online   — вернуть облачную эскалацию (если облако настроено)
+  /stats    — сводка за текущую сессию
+  /exit     — выйти (/quit, /q)
+
+подсказка: day30[offline]> — облако выключено; day30[online]> — эскалация
+разрешена; day30[online, cloud down]> — облако разрешено, но breaker открыт
+после сетевой ошибки. Следующая реплика проверит сеть и сбросит breaker
+автоматически; /online сбрасывает его вручную.
+`)
+			continue
+		case "/offline":
+			runner.Offline = true
+			runner.Policy.Offline = true
+			printf("режим: offline · только локальная модель, облако запрещено\n")
+			continue
+		case "/online":
+			if !cloudAvailable {
+				printf("облако не настроено; запустите scripts/day30-proxy.sh и перезапустите\n")
+				continue
+			}
+			runner.Offline = false
+			runner.Policy.Offline = false
+			runner.ResetCloud()
+			printf("режим: online · облачная эскалация разрешена; breaker сброшен\n")
+			continue
+		case "/stats":
+			printInteractiveSummary(printf, results, time.Since(start))
+			continue
+		}
+		if strings.HasPrefix(cmd, "/") {
+			printf("неизвестная команда %s; введите /help\n", line)
+			continue
+		}
+
+		// A network failure opens the breaker. Do not make the user restart or
+		// guess: after the link is back, probe the cloud endpoint before the
+		// next request and close the breaker automatically. Auth/model errors
+		// do not reset this way; they need an explicit /online after a fix.
+		if !runner.Offline && cloudAvailable && runner.CloudDown() &&
+			isNetworkCloudError(runner.CloudError()) && cloudReachable(ctx, cloudBase) {
+			runner.ResetCloud()
+			printf("сеть до облака восстановлена · breaker сброшен\n")
+		}
+
+		req := hybrid.Request{
+			ID:       fmt.Sprintf("chat-%02d", len(results)+1),
+			Kind:     hybrid.KindSimple,
+			Prompt:   line,
+			Question: line,
+			Rubric:   "Ответ должен быть точным, по существу и без выдумок.",
+			Contract: hybrid.Contract{Type: "text", MinWords: 1},
+		}
+		rctx, cancel := context.WithTimeout(ctx, timeout)
+		res := runner.Run(rctx, req)
+		cancel()
+		results = append(results, res)
+		printInteractiveResult(printf, res)
+	}
+	printInteractiveSummary(printf, results, time.Since(start))
+	return results
+}
+
+func stdinIsTerminal() bool {
+	fi, err := os.Stdin.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+}
+
+// isNetworkCloudError tells transport failures apart from provider answers
+// such as 401/404. Only the former should self-heal when connectivity returns.
+func isNetworkCloudError(msg string) bool {
+	m := strings.ToLower(msg)
+	for _, s := range []string{
+		"no such host",
+		"connection refused",
+		"network is unreachable",
+		"i/o timeout",
+		"dial tcp",
+		"connection reset",
+		"server misbehaving",
+		"temporary failure in name resolution",
+		"upstream unavailable",
+	} {
+		if strings.Contains(m, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// cloudReachable proves that the cloud path is back before the runner spends
+// time on three HTTP attempts that would fail in the same way. With the
+// Day30 proxy the client probes the proxy's upstream health endpoint, because
+// dialing the local proxy itself says nothing about the internet.
+func cloudReachable(ctx context.Context, base string) bool {
+	if health, ok := proxyHealthURL(base); ok {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, health, nil)
+		if err != nil {
+			return false
+		}
+		client := &http.Client{Timeout: 2500 * time.Millisecond}
+		resp, err := client.Do(req)
+		if err != nil {
+			return false
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode == http.StatusOK
+	}
+	addr, ok := cloudEndpointAddr(base)
+	if !ok {
+		return false
+	}
+	d := net.Dialer{Timeout: 1200 * time.Millisecond}
+	conn, err := d.DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
+}
+
+// proxyHealthURL is set only for a local proxy. A direct cloud URL must not
+// receive /healthz/upstream, and a remote proxy falls back to a TCP dial.
+func proxyHealthURL(base string) (string, bool) {
+	u, err := url.Parse(strings.TrimSpace(base))
+	if err != nil || u.Hostname() == "" {
+		return "", false
+	}
+	switch u.Hostname() {
+	case "127.0.0.1", "localhost", "::1":
+	default:
+		return "", false
+	}
+	u.Path = "/healthz/upstream"
+	u.RawQuery = ""
+	u.Fragment = ""
+	return u.String(), true
+}
+
+func cloudEndpointAddr(base string) (string, bool) {
+	u, err := url.Parse(strings.TrimSpace(base))
+	if err != nil || u.Hostname() == "" {
+		return "", false
+	}
+	port := u.Port()
+	if port == "" {
+		switch u.Scheme {
+		case "https":
+			port = "443"
+		case "http":
+			port = "80"
+		default:
+			return "", false
+		}
+	}
+	return net.JoinHostPort(u.Hostname(), port), true
+}
+
+func boolLabel(v bool) string {
+	if v {
+		return "ok"
+	}
+	return "fail"
+}
+
 func correctness(r hybrid.Result) string {
 	if r.Correct {
 		return "верно"
@@ -376,4 +727,11 @@ func dirOf(path string) string {
 		return "."
 	}
 	return path[:i]
+}
+
+func envOr(name, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(name)); value != "" {
+		return value
+	}
+	return fallback
 }

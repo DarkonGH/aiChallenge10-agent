@@ -9,6 +9,9 @@ CAST=/tmp/day30-video.cast
 mkdir -p video
 
 {
+  echo "=== PROXY: облачный ключ только на сервере ==="
+  cat results/day30/proxy.log
+  echo
   echo "=== ONLINE: локально → проверка → облако ==="
   cat results/day30/online.log
   echo

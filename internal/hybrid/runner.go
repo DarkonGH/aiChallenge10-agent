@@ -40,6 +40,13 @@ func (r *Runner) CloudDown() bool { return r.cloudDown }
 // CloudError is the first cloud failure, kept for the report.
 func (r *Runner) CloudError() string { return r.cloudErr }
 
+// ResetCloud closes the circuit breaker so an interactive user can retry the
+// cloud after fixing credentials, the endpoint or the model id.
+func (r *Runner) ResetCloud() {
+	r.cloudDown = false
+	r.cloudErr = ""
+}
+
 // Run processes one request and never returns an error: every failure becomes
 // a result with a route and a reason. The caller decides what to print.
 func (r *Runner) Run(ctx context.Context, req Request) Result {

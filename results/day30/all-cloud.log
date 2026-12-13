@@ -2,30 +2,30 @@
 режим:     all-cloud
 локальная: qwen2.5:14b-instruct-q8_0 · ctx=2048 · predict=512
 судья:     qwen2.5:14b-instruct-q8_0 · порог=0.75 · self-consistency=0.70
-облако:    opencode-go/deepseek-v4.1-flash
+облако:    opencode-go/deepseek-v4.1-flash · прокси http://127.0.0.1:8090/v1
 
 запросов:  20 (testdata/day30/requests.json)
 
-[ 1/20] s01  simple   cloud   1.3s  верно
+[ 1/20] s01  simple   cloud   1.9s  верно
 [ 2/20] s02  simple   cloud   1.8s  верно
 [ 3/20] s03  simple   cloud   1.3s  верно
-[ 4/20] s04  simple   cloud   2.1s  верно
-[ 5/20] s05  simple   cloud   1.0s  верно
-[ 6/20] s06  simple   cloud   1.4s  верно
-[ 7/20] c01  complex  cloud   3.1s  верно
-[ 8/20] c02  complex  cloud   3.5s  верно
-[ 9/20] c03  complex  cloud   3.7s  верно
-[10/20] c04  complex  cloud   2.1s  верно
-[11/20] c05  complex  cloud   4.3s  верно
-[12/20] c06  complex  cloud   3.7s  верно
-[13/20] c07  complex  cloud   6.7s  верно
-[14/20] p01  private  cloud   2.4s  верно
-[15/20] p02  private  cloud   1.7s  верно
-[16/20] p03  private  cloud   2.0s  верно
-[17/20] p04  private  cloud   8.3s  верно
-[18/20] l01  long     cloud   3.2s  верно
-[19/20] l02  long     cloud   1.9s  верно
-[20/20] l03  long     cloud   1.9s  верно
+[ 4/20] s04  simple   cloud   2.9s  верно
+[ 5/20] s05  simple   cloud   1.9s  верно
+[ 6/20] s06  simple   cloud   2.0s  верно
+[ 7/20] c01  complex  cloud   2.9s  верно
+[ 8/20] c02  complex  cloud   3.3s  верно
+[ 9/20] c03  complex  cloud   4.4s  верно
+[10/20] c04  complex  cloud   2.0s  верно
+[11/20] c05  complex  cloud   4.7s  верно
+[12/20] c06  complex  cloud   3.3s  верно
+[13/20] c07  complex  cloud   6.0s  верно
+[14/20] p01  private  cloud   1.9s  верно
+[15/20] p02  private  cloud   1.8s  верно
+[16/20] p03  private  cloud   2.5s  верно
+[17/20] p04  private  cloud   7.2s  верно
+[18/20] l01  long     cloud   3.1s  верно
+[19/20] l02  long     cloud   2.6s  верно
+[20/20] l03  long     cloud   2.4s  верно
 
 === ИТОГО (all-cloud) ===
 обработано:      20
@@ -34,9 +34,9 @@
 качество:        локально 0, облако 20, всего 20/20
 приватные:       4, остались локально 0
 причины облака:  all_cloud=20
-стоимость:       $0.006011 (0.3006 $/1000 запросов), токены 11214+3711
-данные:          0.0 КБ из 67.1 КБ (0%) не покинули устройство; в облако 70.1 КБ
+стоимость:       $0.005511 (0.2755 $/1000 запросов), токены 11214+3294
+данные:          0.0 КБ из 67.1 КБ промптов (0%) не покинули устройство; в облако 70.1 КБ
 PII в облаке:    4 запросов (!)
-время:           локально 57.3 с, судья 0.0 с, облако 57.3 с, всего 57.3 с
+время:           локально 60.0 с, судья 0.0 с, облако 60.0 с, всего 60.0 с
 
 JSON: results/day30/all-cloud.json

@@ -212,6 +212,14 @@ func TestRunnerCloudDownFallsBack(t *testing.T) {
 	}
 }
 
+func TestResetCloud(t *testing.T) {
+	r := &Runner{cloudDown: true, cloudErr: "404 model not found"}
+	r.ResetCloud()
+	if r.CloudDown() || r.CloudError() != "" {
+		t.Fatalf("breaker not reset: down=%v err=%q", r.CloudDown(), r.CloudError())
+	}
+}
+
 func TestSummaryCounts(t *testing.T) {
 	results := []Result{
 		{ID: "a", Route: "local", Correct: true, RequestBytes: 10, Final: "0123456789", Local: Attempt{PromptTokens: 3, CompletionTokens: 2}},
