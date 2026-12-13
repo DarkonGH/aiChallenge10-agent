@@ -13,7 +13,7 @@ python3 scripts/render_cast.py \
   --cast "$CAST" --out "$OUT" \
   --title "День 28 · локальная LLM + RAG" \
   --subtitle "10 вопросов · формат · контекст · ловушки · сравнение с облаком" \
-  --cards testdata/day28-cards-10s.json \
+  --cards testdata/day28/cards-10s.json \
   --hold 5
 
 ffprobe -v error \

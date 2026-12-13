@@ -29,7 +29,7 @@ echo "cloud: $LLM_MODEL @ $LLM_BASE_URL"
   -provider openai \
   -model "$LLM_MODEL" \
   -index "$RAG_INDEX" \
-  -questions testdata/day28-questions-15.json \
+  -questions testdata/day28/questions-15.json \
   -top-k 5 -top-k-before 50 -min-score 0.60 \
   -context-mode full \
   -num-ctx 4096 -num-predict 8192 \

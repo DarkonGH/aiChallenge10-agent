@@ -60,7 +60,7 @@ type report struct {
 
 func main() {
 	log.SetFlags(0)
-	questionsPath := flag.String("questions", "testdata/day22-questions.json", "JSON с контрольными вопросами")
+	questionsPath := flag.String("questions", "testdata/day22/questions.json", "JSON с контрольными вопросами")
 	structuralPath := flag.String("structural", indexPath("accumul-structural.json"), "structural-индекс")
 	fixedPath := flag.String("fixed", indexPath("accumul-fixed.json"), "fixed-индекс")
 	topK := flag.Int("top-k", 5, "сколько чанков оставить в контексте")

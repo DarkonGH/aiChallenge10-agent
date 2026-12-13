@@ -13,7 +13,7 @@ python3 scripts/render_cast.py \
   --out "$OUT" \
   --title "День 20 · Оркестрация MCP" \
   --subtitle "несколько серверов → один список → маршрутизация" \
-  --cards testdata/day20-cards.json
+  --cards testdata/day20/cards.json
 
 ffprobe -v error -select_streams v:0 \
   -show_entries stream=codec_name,width,height,r_frame_rate \

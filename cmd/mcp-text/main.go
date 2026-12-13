@@ -464,8 +464,8 @@ func searchRoot() string {
 			return dir
 		}
 	}
-	if st, err := os.Stat("testdata/day19-notes"); err == nil && st.IsDir() {
-		return "testdata/day19-notes"
+	if st, err := os.Stat("testdata/day19/notes"); err == nil && st.IsDir() {
+		return "testdata/day19/notes"
 	}
 	return filepath.Join(homeDir(), ".local", "share", "goagent", "text", "notes")
 }

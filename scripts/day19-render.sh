@@ -13,7 +13,7 @@ python3 scripts/render_cast.py \
   --out "$OUT" \
   --title "День 19 · Один сервер — три инструмента" \
   --subtitle "search → summarize → save_to_file" \
-  --cards testdata/day19-cards.json
+  --cards testdata/day19/cards.json
 
 ffprobe -v error -select_streams v:0 \
   -show_entries stream=codec_name,width,height,r_frame_rate \

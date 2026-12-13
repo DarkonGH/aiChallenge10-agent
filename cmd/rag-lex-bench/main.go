@@ -57,7 +57,7 @@ type report struct {
 
 func main() {
 	log.SetFlags(0)
-	questionsPath := flag.String("questions", "testdata/day23-lexical-questions.json", "JSON с exact-token вопросами")
+	questionsPath := flag.String("questions", "testdata/day23/lexical-questions.json", "JSON с exact-token вопросами")
 	indexPath := flag.String("index", filepath.Join(filepath.Dir(rag.DefaultIndexPath()), "code-hybrid.json"), "путь к индексу кода")
 	topK := flag.Int("top-k", 5, "сколько результатов оценивать")
 	topBefore := flag.Int("top-k-before", rag.DefaultTopKBefore, "сколько кандидатов брать до слияния")

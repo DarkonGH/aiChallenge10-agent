@@ -17,7 +17,7 @@ export LLM_BASE_URL="https://..."
 export OPENAI_API_KEY="..."
 
 ./run.sh                 # интерактивный чат
-./run.sh -script testdata/checks.txt   # три проверки из задания
+./run.sh -script testdata/shared/checks.txt   # три проверки из задания
 ./goagent -list-models
 ./goagent -list-sessions
 ./goagent -continue     # продолжить последнюю сессию
@@ -50,7 +50,7 @@ export OPENAI_API_KEY="..."
 
 `-script` выполняет файл построчно: обычные строки уходят модели, строки с `/`
 выполняются как команды чата. Так записываются воспроизводимые демо — см.
-`testdata/day11-demo.txt` (реплики, `/memory`, `/memory clear knowledge`, вопрос).
+`testdata/day11/demo.txt` (реплики, `/memory`, `/memory clear knowledge`, вопрос).
 
 ## Инструменты
 
@@ -115,7 +115,7 @@ export OPENAI_API_KEY="..."
 `cmd/mcp-fetch` (локальный HTTP). Они запускаются как обычные дочерние
 процессы по `mcp.json`; `fs`, `web`, `rates`, `forex`,
 `forex_summary` и `text` уже прописаны в конфиге проекта. Серверы
-`notes` и `docs` остаются только в `testdata/day20-mcp.json` для демо
+`notes` и `docs` остаются только в `testdata/day20/mcp.json` для демо
 маршрутизации и коллизий.
 
 ## Планировщик и накопление (день 18)
@@ -157,7 +157,7 @@ JSONL; сводка читает **все** замеры с начала сер�
 
 ```bash
 FOREX_STORE=/tmp/day18/forex.jsonl \
-  ./goagent -mcp-config testdata/day18-mcp.json -mcp-approval=allow \
+  ./goagent -mcp-config testdata/day18/mcp.json -mcp-approval=allow \
   -schedule-interval 10s -schedule-runs 6 -schedule-report-every 3 \
   -schedule-pair USD/RUB
 ```
@@ -187,7 +187,7 @@ true` закрывает уже поднятые соединения.
 
 `schedule` в `mcp.json` делает инструмент доступным
 `run_tool_schedule`/`run_tool_once`; новый сервер не требует правок
-Go-кода. Демо — `testdata/day20-mcp.json` (`notes`, `docs`, `text`, `forex`,
+Go-кода. Демо — `testdata/day20/mcp.json` (`notes`, `docs`, `text`, `forex`,
 `forex_summary`, недоступный `broken`), сценарии — `scripts/day20-demo.sh`, проверка —
 `scripts/check_day20.py` (68 проверок), видео —
 `video/оркестрация-mcp-день-20.mp4`.

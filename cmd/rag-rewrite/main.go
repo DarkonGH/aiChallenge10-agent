@@ -21,8 +21,8 @@ type question struct {
 
 func main() {
 	log.SetFlags(0)
-	questionsPath := flag.String("questions", "testdata/day22-questions.json", "JSON с контрольными вопросами")
-	outPath := flag.String("out", "testdata/day23-rewrites.json", "куда сохранить кэш переформулировок")
+	questionsPath := flag.String("questions", "testdata/day22/questions.json", "JSON с контрольными вопросами")
+	outPath := flag.String("out", "testdata/day23/rewrites.json", "куда сохранить кэш переформулировок")
 	model := flag.String("model", os.Getenv("LLM_MODEL"), "модель для rewrite")
 	limit := flag.Int("limit", 0, "сколько вопросов обработать (0 — все)")
 	force := flag.Bool("force", false, "перегенерировать даже при наличии кэша")

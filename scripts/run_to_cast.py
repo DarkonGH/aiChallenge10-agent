@@ -6,10 +6,10 @@
 же диалог перекладывается в каст без новых вызовов модели: user-реплики
 печатаются как 'goagent> <текст>', assistant-текст и вывод инструмента — следом,
 память — приглушённо, отказ кода — строкой «⛔ код: …». Дальше каст собирает
-render_cast.py с карточками из testdata/dayNN-cards.json.
+render_cast.py с карточками из testdata/dayNN/cards.json.
 
     python3 scripts/run_to_cast.py /tmp/day14-run-ok/demo/session.jsonl /tmp/day14-demo.cast \
-        --commands testdata/day14-commands.json
+        --commands testdata/day14/commands.json
 
 The session log has no command events: commands and their output are printed to
 stdout but are not part of the dialogue. --commands adds those blocks back by

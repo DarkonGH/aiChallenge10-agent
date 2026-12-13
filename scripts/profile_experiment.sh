@@ -10,13 +10,13 @@ cd "$(dirname "$0")/.."
 
 data=${1:-/tmp/day12-profiles}
 model=${MODEL:-glm-5.3-flash}
-question=$(grep -v '^#' testdata/day12-question.txt | sed '/^[[:space:]]*$/d')
+question=$(grep -v '^#' testdata/day12/question.txt | sed '/^[[:space:]]*$/d')
 
 rm -rf "$data"
 for name in кратко подробно смешанный; do
   root="$data/$name"
   mkdir -p "$root/profiles/$name"
-  cp "testdata/day12-profiles/$name/profile.json" "$root/profiles/$name/profile.json"
+  cp "testdata/day12/profiles/$name/profile.json" "$root/profiles/$name/profile.json"
   printf '%s\n/exit\n' "$question" > "$root/script.txt"
   ./goagent -data "$root" -session run -profile "$name" \
     -model "$model" -summary-model "$model" -no-reasoning -skip-profile -script "$root/script.txt" \

@@ -13,7 +13,7 @@ INDEX="${RAG_INDEX:-$HOME/.local/share/goagent/rag/accumul-structural.json}"
 mkdir -p results/day29
 python3 - <<'PY'
 import json
-qs = json.load(open('testdata/day28-questions-15.json', encoding='utf-8'))
+qs = json.load(open('testdata/day28/questions-15.json', encoding='utf-8'))
 out = [q for q in qs if q.get('kind', 'control') == 'control'][:10]
 json.dump(out, open('/tmp/day29-control10.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
 print('control questions:', [q['id'] for q in out])

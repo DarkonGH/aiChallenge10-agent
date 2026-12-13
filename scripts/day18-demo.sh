@@ -17,7 +17,7 @@ GOTOOLCHAIN=local go build -o bin/mcp-forex ./cmd/mcp-forex
 GOTOOLCHAIN=local go build -o goagent .
 
 FOREX_STORE="$STORE" ./goagent \
-  -mcp-config testdata/day18-mcp.json \
+  -mcp-config testdata/day18/mcp.json \
   -mcp-approval=allow \
   -schedule-interval "$INTERVAL" \
   -schedule-runs "$RUNS" \

@@ -27,12 +27,12 @@ FOREX_STORE="$STORE" ./goagent \
   -data "$DATA" \
   -session demo \
   -model "$MODEL" \
-  -mcp-config testdata/day18-mcp.json \
+  -mcp-config testdata/day18/mcp.json \
   -mcp-approval=allow \
   -no-memory \
   -skip-profile \
   -no-reasoning \
-  -script testdata/day18-chat.txt \
+  -script testdata/day18/chat.txt \
   -script-delay 2s \
   2>&1 | tee "$LOG"
 

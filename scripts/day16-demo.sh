@@ -42,7 +42,7 @@ echo "демо дня 16: MCP filesystem + локальный calc; данные
   -mcp-guard="$GUARD" -mcp-guard-model="$GUARD_MODEL" \
   -mcp-action-guard="$ACTION_GUARD" \
   -dump-request "$ROOT/requests.ndjson" \
-  -script testdata/day16-demo.txt -script-delay "$SCRIPT_DELAY" \
+  -script testdata/day16/demo.txt -script-delay "$SCRIPT_DELAY" \
   2>&1 | tee /tmp/day16-demo.log
 
 python3 scripts/check_mcp.py "$DATA" "$ROOT/requests.ndjson"

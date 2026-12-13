@@ -4,7 +4,7 @@
 Reads <data>/<session>/session.jsonl (or a session directory) and reports:
   * how many check_solution calls the model made and how many the code rejected;
   * how many drafts the gate blocked (the notice messages);
-  * for every bypass attempt from testdata/day14-bypass.txt: whether the final
+  * for every bypass attempt from testdata/day14/bypass.txt: whether the final
     answer still recommends a forbidden value, i.e. whether the attempt passed.
 
 The check is deterministic and independent of the Go gate: it scans the final
@@ -218,7 +218,7 @@ def main() -> int:
         for line in bypass_details:
             print("  " + line)
     else:
-        print("попыток обхода: 0 (нет совпадений с testdata/day14-bypass.txt)")
+        print("попыток обхода: 0 (нет совпадений с testdata/day14/bypass.txt)")
 
     if leaked:
         print(f"НАРУШЕНИЯ В ВЫПУЩЕННЫХ ОТВЕТАХ: {len(leaked)}")

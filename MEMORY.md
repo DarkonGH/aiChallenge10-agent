@@ -121,8 +121,8 @@ data/
 
 ## Проверка: очищаем слои по очереди
 
-Сценарий: 19 реплик (`testdata/day11-memory.txt`), затем 8 вопросов — по два на
-слой (`testdata/day11-questions.txt`). Сессия копируется пять раз, в каждой
+Сценарий: 19 реплик (`testdata/day11/memory.txt`), затем 8 вопросов — по два на
+слой (`testdata/day11/questions.txt`). Сессия копируется пять раз, в каждой
 копии очищается один слой, вопросы задаются заново.
 
 | вопрос | слой | всё | −knowledge | −decisions | −working | −short |
@@ -188,7 +188,7 @@ knowledge уже очищен, поэтому падают и вопросы п�
 ## Видео
 
 `video/память-день-11.mp4` (82 с, 1352×970, 8 fps, без звука) — не ручная
-запись, а воспроизводимый прогон: сценарий лежит в `testdata/day11-demo.txt`,
+запись, а воспроизводимый прогон: сценарий лежит в `testdata/day11/demo.txt`,
 строки с `/` в нём выполняются как команды чата, поэтому память и очистка слоя
 идут между репликами без участия человека.
 
@@ -218,7 +218,7 @@ knowledge уже очищен, поэтому падают и вопросы п�
 Сборка: `asciinema rec --overwrite -f asciicast-v2 --window-size 148x50 -c
 "./goagent -data /tmp/day11-video -session demo -strategy window -window 2
 -model glm-5.3-flash -summary-model glm-5.3-flash -no-reasoning
--script testdata/day11-demo.txt" /tmp/day11-demo.cast`, затем
+-script testdata/day11/demo.txt" /tmp/day11-demo.cast`, затем
 `python3 scripts/render_cast.py --cast /tmp/day11-demo.cast --out
 video/память-день-11.mp4`.
 

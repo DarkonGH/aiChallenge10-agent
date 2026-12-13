@@ -11,7 +11,7 @@ unset LLM_BASE_URL LLM_MODEL LLM_EXTRA_HEADERS LLM_SUMMARY_BASE_URL LLM_SUMMARY_
 
 python3 - <<'PY'
 import json
-qs=json.load(open('testdata/day28-questions-15.json',encoding='utf-8'))
+qs=json.load(open('testdata/day28/questions-15.json',encoding='utf-8'))
 json.dump([q for q in qs if q.get('kind')=='control'], open('/tmp/day29-control10.json','w',encoding='utf-8'), ensure_ascii=False, indent=2)
 PY
 

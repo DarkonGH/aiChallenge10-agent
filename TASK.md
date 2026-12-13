@@ -87,7 +87,7 @@
 
 ## Серверы демо
 
-`testdata/day20-mcp.json`:
+`testdata/day20/mcp.json`:
 
 | Сервер | Что это | Инструменты |
 |---|---|---|
@@ -108,7 +108,7 @@ bash scripts/day20-demo.sh
 Скрипт собирает `goagent`, `bin/mcp-forex`, `bin/mcp-forex-summary` и
 `bin/mcp-text`, создаёт
 `/tmp/day20-demo/work` с `notes/`, `docs/`, `reports/`, запускает агента с
-`testdata/day20-mcp.json` и пишет лог в `/tmp/day20-demo.log`, затем
+`testdata/day20/mcp.json` и пишет лог в `/tmp/day20-demo.log`, затем
 запускает checker.
 
 Четыре сценария:
@@ -174,7 +174,7 @@ bash scripts/day20-render.sh
 ```
 
 Внутри — `log_to_cast.py` и `render_cast.py` с
-`testdata/day20-cards.json`.
+`testdata/day20/cards.json`.
 
 ## Ограничения
 

@@ -4,7 +4,7 @@
 
 - Индекс Дня 21: `~/.local/share/goagent/rag/accumul-structural.json`.
 - Retrieval: `hybrid+filter`, `top-k-before=50`, `min-score=0.60`.
-- 10 control-вопросов из `testdata/day28-questions-15.json`.
+- 10 control-вопросов из `testdata/day28/questions-15.json`.
 - Генерация: `temperature=0`, `seed=42`, strict JSON, до 2 ретраев.
 - TTFB измеряется streaming-клиентом Ollama: от старта HTTP-запроса до первого непустого токена.
 - RAM — размер модели в `ollama ps`; swap — системный `vm.swapusage` в момент замера (фоновая величина, зависит от других процессов).

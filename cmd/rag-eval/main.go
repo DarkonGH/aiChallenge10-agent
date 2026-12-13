@@ -46,7 +46,7 @@ type hitRef struct {
 
 func main() {
 	log.SetFlags(0)
-	questionsPath := flag.String("questions", "testdata/day22-questions.json", "JSON с контрольными вопросами")
+	questionsPath := flag.String("questions", "testdata/day22/questions.json", "JSON с контрольными вопросами")
 	indexPath := flag.String("index", rag.DefaultIndexPath(), "путь к RAG-индексу")
 	model := flag.String("model", os.Getenv("LLM_MODEL"), "модель для RAG и no-RAG")
 	topK := flag.Int("top-k", 5, "сколько чанков передать в RAG")

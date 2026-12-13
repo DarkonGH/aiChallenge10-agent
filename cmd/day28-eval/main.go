@@ -127,7 +127,7 @@ type Output struct {
 func main() {
 	log.SetFlags(0)
 	indexPath := flag.String("index", defaultIndexPath(), "путь к JSON-индексу")
-	questionsPath := flag.String("questions", "testdata/day28-questions-15.json", "вопросы control+trap")
+	questionsPath := flag.String("questions", "testdata/day28/questions-15.json", "вопросы control+trap")
 	model := flag.String("model", "qwen2.5:7b", "локальная модель Ollama")
 	provider := flag.String("provider", "ollama", "провайдер генерации: ollama или openai")
 	topK := flag.Int("top-k", rag.DefaultTopKAfter, "сколько чанков передать в контекст")

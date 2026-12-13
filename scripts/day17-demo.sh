@@ -29,7 +29,7 @@ go build -o goagent .
   -no-reasoning -skip-profile -no-memory \
   -mcp-approval=allow -mcp-guard=heuristic \
   -dump-request "$ROOT/requests.ndjson" \
-  -script testdata/day17-demo.txt -script-delay "$SCRIPT_DELAY" \
+  -script testdata/day17/demo.txt -script-delay "$SCRIPT_DELAY" \
   2>&1 | tee /tmp/day17-demo.log
 
 python3 scripts/check_day17.py "$DATA" "$ROOT/requests.ndjson"

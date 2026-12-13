@@ -48,7 +48,7 @@ for i in "${!slugs[@]}"; do
     --cast "$cast" --out "$seg" \
     --title "${titles[$i]}" \
     --subtitle "${subs[$i]}" \
-    --cards testdata/day29-empty-cards.json --hold 4 --pace 3
+    --cards testdata/day29/empty-cards.json --hold 4 --pace 3
 
   echo "file '$seg'" >> "$TMP/list.txt"
 done

@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 
 INDEX="${INDEX:-$HOME/.local/share/goagent/rag/accumul-structural.json}"
 OUT="${OUT:-/tmp/day24-validation.json}"
-QUESTIONS="${QUESTIONS:-testdata/day22-questions.json}"
+QUESTIONS="${QUESTIONS:-testdata/day22/questions.json}"
 
 export EMBEDDING_BASE_URL="${EMBEDDING_BASE_URL:-http://localhost:11434/v1}"
 export EMBEDDING_MODEL="${EMBEDDING_MODEL:-bge-m3}"
