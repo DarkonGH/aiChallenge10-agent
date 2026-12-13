@@ -1,0 +1,15 @@
+1   control schema=true  retries=0 correct=true  refused=false prompt=1694
+3   control schema=true  retries=0 correct=false refused=false prompt=1788
+9   control schema=true  retries=0 correct=true  refused=false prompt=1623
+
+отчёт: results/day29/smoke-14b-q8.json
+
+qwen2.5:14b-instruct-q8_0 · ollama
+control:          2/3 верных, отказов 0
+traps:            exact 0, explicit 0, invented 0
+schema:           ok 3, failed 0, с ретраями 0
+retries:          всего 0, максимум 0
+format control:   generated 3/3, schema ok 3/3, с первого раза 3/3, с ретраями 0/3, ретраев 0, max 0
+speed:            avg 26735 ms, median 25584 ms, max 36628 ms, avg 10.1 tok/s
+context:          max prompt 1788, avg prompt 1702, avg completion 262, truncated 0
+context mode:     full, chunks 9, chars 7755/7755 (100%), window 3, chunk max 600, total max 2500

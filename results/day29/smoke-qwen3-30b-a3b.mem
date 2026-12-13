@@ -1,0 +1,5 @@
+Sun Dec 13 00:03:48 MSK 2026
+--- ollama ps ---
+NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL 
+--- swap ---
+vm.swapusage: total = 5120.00M  used = 4541.75M  free = 578.25M  (encrypted)

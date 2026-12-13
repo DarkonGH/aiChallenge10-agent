@@ -1,6 +1,7 @@
 package llm
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -20,6 +21,7 @@ type OllamaOptions struct {
 	NumPredict  int
 	Temperature float64
 	Seed        int
+	Think       *bool
 	Format      any
 }
 
@@ -33,6 +35,7 @@ type OllamaResponse struct {
 	LoadDuration       time.Duration
 	PromptEvalDuration time.Duration
 	EvalDuration       time.Duration
+	TTFB               time.Duration
 }
 
 // OllamaClient is a minimal client for the native Ollama API.
@@ -132,6 +135,7 @@ func (c *OllamaClient) Chat(ctx context.Context, model string, messages []Messag
 		Messages: wire,
 		Stream:   false,
 		Format:   opts.Format,
+		Think:    opts.Think,
 		Options: ollamaRequestOptions{
 			NumCtx:      opts.NumCtx,
 			NumPredict:  opts.NumPredict,
@@ -173,6 +177,94 @@ func (c *OllamaClient) Chat(ctx context.Context, model string, messages []Messag
 	}, nil
 }
 
+// ChatStream calls /api/chat with streaming enabled and records time to the
+// first non-empty content token. It is used by the Day29 matrix so TTFB and
+// full latency are measured on the same request.
+func (c *OllamaClient) ChatStream(ctx context.Context, model string, messages []Message, opts OllamaOptions, onToken func(string)) (*OllamaResponse, error) {
+	if !c.Configured() {
+		return nil, fmt.Errorf("ollama: base URL не задан")
+	}
+	if strings.TrimSpace(model) == "" {
+		return nil, fmt.Errorf("ollama: модель не задана")
+	}
+	wire := make([]ollamaMessage, 0, len(messages))
+	for _, m := range messages {
+		wire = append(wire, ollamaMessage{Role: m.Role, Content: m.Content})
+	}
+	reqBody := ollamaChatRequest{
+		Model:    model,
+		Messages: wire,
+		Stream:   true,
+		Format:   opts.Format,
+		Think:    opts.Think,
+		Options: ollamaRequestOptions{
+			NumCtx:      opts.NumCtx,
+			NumPredict:  opts.NumPredict,
+			Temperature: opts.Temperature,
+			Seed:        opts.Seed,
+		},
+	}
+	payload, err := json.Marshal(reqBody)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/api/chat", bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	start := time.Now()
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("ollama: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		return nil, fmt.Errorf("ollama HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	var out OllamaResponse
+	var content strings.Builder
+	sc := bufio.NewScanner(resp.Body)
+	sc.Buffer(make([]byte, 64*1024), 2<<20)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		var chunk ollamaChatResponse
+		if err := json.Unmarshal([]byte(line), &chunk); err != nil {
+			return nil, fmt.Errorf("ollama: разбор stream: %w", err)
+		}
+		if chunk.Message.Content != "" {
+			if out.TTFB == 0 {
+				out.TTFB = time.Since(start)
+			}
+			content.WriteString(chunk.Message.Content)
+			if onToken != nil {
+				onToken(chunk.Message.Content)
+			}
+		}
+		if chunk.Done {
+			out.DoneReason = chunk.DoneReason
+			out.PromptEvalCount = chunk.PromptEvalCount
+			out.EvalCount = chunk.EvalCount
+			out.TotalDuration = time.Duration(chunk.TotalDuration)
+			out.LoadDuration = time.Duration(chunk.LoadDuration)
+			out.PromptEvalDuration = time.Duration(chunk.PromptEvalDuration)
+			out.EvalDuration = time.Duration(chunk.EvalDuration)
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("ollama: чтение stream: %w", err)
+	}
+	out.Content = content.String()
+	if out.TTFB == 0 {
+		out.TTFB = time.Since(start)
+	}
+	return &out, nil
+}
+
 type ollamaMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
@@ -193,6 +285,7 @@ type ollamaChatRequest struct {
 	Messages []ollamaMessage      `json:"messages"`
 	Stream   bool                 `json:"stream"`
 	Format   any                  `json:"format,omitempty"`
+	Think    *bool                `json:"think,omitempty"`
 	Options  ollamaRequestOptions `json:"options,omitempty"`
 }
 

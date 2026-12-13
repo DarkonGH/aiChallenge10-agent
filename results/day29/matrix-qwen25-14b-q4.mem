@@ -1,0 +1,8 @@
+Sun Dec 13 13:19:29 MSK 2026
+--- ollama ps ---
+NAME             ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL              
+bge-m3:latest    790764642607    689 MB    100% GPU     8192       llamacpp    4 minutes from now    
+qwen2.5:14b      7cdf5a0187d5    9.1 GB    100% GPU     2048       llamacpp    4 minutes from now    
+qwen2.5:7b       845dbda0ea48    4.6 GB    100% GPU     2048       llamacpp    4 minutes from now    
+--- swap ---
+vm.swapusage: total = 8192.00M  used = 7016.38M  free = 1175.62M  (encrypted)

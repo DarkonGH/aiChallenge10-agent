@@ -13,6 +13,7 @@ func TestOllamaClientChatSendsFormatAndMetrics(t *testing.T) {
 		Model    string          `json:"model"`
 		Messages []ollamaMessage `json:"messages"`
 		Stream   bool            `json:"stream"`
+		Think    *bool           `json:"think"`
 		Format   any             `json:"format"`
 		Options  struct {
 			NumCtx      int     `json:"num_ctx"`
@@ -44,10 +45,11 @@ func TestOllamaClientChatSendsFormatAndMetrics(t *testing.T) {
 
 	c := NewOllamaClientAt(srv.URL)
 	schema := map[string]any{"type": "object"}
+	noThink := false
 	resp, err := c.Chat(context.Background(), "qwen2.5:7b", []Message{
 		{Role: "system", Content: "s"},
 		{Role: "user", Content: "u"},
-	}, OllamaOptions{NumCtx: 4096, NumPredict: 128, Temperature: 0, Seed: 42, Format: schema})
+	}, OllamaOptions{NumCtx: 4096, NumPredict: 128, Temperature: 0, Seed: 42, Think: &noThink, Format: schema})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,6 +61,9 @@ func TestOllamaClientChatSendsFormatAndMetrics(t *testing.T) {
 	}
 	if got.Options.Temperature != 0 || got.Options.Seed != 42 {
 		t.Fatalf("generation options = %#v", got.Options)
+	}
+	if got.Think == nil || *got.Think {
+		t.Fatalf("think = %#v, want false", got.Think)
 	}
 	if got.Format == nil {
 		t.Fatal("format schema lost")

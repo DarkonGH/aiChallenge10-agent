@@ -1,0 +1,13 @@
+9   control schema=true  retries=0 correct=true  refused=false prompt=1623
+
+отчёт: results/day29/q9-qwen25-14b-q8.json
+
+qwen2.5:14b-instruct-q8_0 · ollama
+control:          1/1 верных, отказов 0
+traps:            exact 0, explicit 0, invented 0
+schema:           ok 1, failed 0, с ретраями 0
+retries:          всего 0, максимум 0
+format control:   generated 1/1, schema ok 1/1, с первого раза 1/1, с ретраями 0/1, ретраев 0, max 0
+speed:            avg 33313 ms, median 33313 ms, max 33313 ms, avg 9.9 tok/s
+context:          max prompt 1623, avg prompt 1623, avg completion 329, truncated 0
+context mode:     full, chunks 3, chars 2288/2288 (100%), window 3, chunk max 600, total max 2500

@@ -1,0 +1,128 @@
+{
+  "summary": {
+    "model": "qwen2.5:7b",
+    "provider": "ollama",
+    "questions": 1,
+    "controls": 1,
+    "traps": 0,
+    "correct": 1,
+    "refused_controls": 0,
+    "schema_ok": 1,
+    "schema_failed": 0,
+    "retried_questions": 1,
+    "total_retries": 2,
+    "max_retries": 2,
+    "control_generated": 1,
+    "control_schema_ok": 1,
+    "control_schema_failed": 0,
+    "control_first_pass": 0,
+    "control_retried_questions": 1,
+    "control_total_retries": 2,
+    "control_max_retries": 2,
+    "trap_exact": 0,
+    "trap_explicit": 0,
+    "trap_invented": 0,
+    "truncated": 0,
+    "prompt_tokens_max": 1623,
+    "prompt_tokens_avg": 1623,
+    "completion_tokens_avg": 181,
+    "elapsed_avg_ms": 22289,
+    "elapsed_median_ms": 22289,
+    "elapsed_max_ms": 22289,
+    "tok_per_sec_avg": 27.547220602090714,
+    "temperature": 0,
+    "seed": 42,
+    "num_predict": 768,
+    "context_mode": "full",
+    "context_window": 3,
+    "max_chunk_chars": 600,
+    "max_total_chars": 2500,
+    "original_context_chars": 2288,
+    "context_chars": 2288,
+    "context_chunks": 3,
+    "compression_ratio": 1
+  },
+  "results": [
+    {
+      "id": "9",
+      "kind": "control",
+      "question": "Что такое AGM-аккумулятор и где в нём находится электролит?",
+      "search_query": "AGM-аккумулятор где находится электролит устройство",
+      "answer": "AGM-аккумуляторы содержат электролит, который пропитан в микропористые стекловатные маты, размещенные между пластинами. Электролит в таких аккумуляторах обычный, в отличие от гелевых, где он загущен добавками двуокиси кремния. [1]\n\nИсточники и цитаты:\n[1] «AGM означают Absorbed Glass Mat – впитывающие прокладки из стекловолокна» (pdf · 4. Как обращаться с необслуживаемыми аккумуляторами · стр. 10 · chunk 8d5f5c65468c645d:0027)",
+      "raw": "{\n  \"answer\": \"AGM-аккумуляторы содержат электролит, который пропитан в микропористые стекловатные маты, размещенные между пластинами. Электролит в таких аккумуляторах обычный, в отличие от гелевых, где он загущен добавками двуокиси кремния. [1]\",\n  \"citations\": [\n    {\n      \"chunk_id\": \"8d5f5c65468c645d:0027\",\n      \"marker\": 1,\n      \"quote\": \"AGM означают Absorbed Glass Mat – впитывающие прокладки из стекловолокна\"\n    }\n  ],\n  \"refused\": false\n}",
+      "refused": false,
+      "correct": true,
+      "retrieval_hit": true,
+      "schema_ok": true,
+      "attempts": 3,
+      "retries": 2,
+      "num_calls": 3,
+      "citations": [
+        {
+          "marker": 1,
+          "chunk_id": "8d5f5c65468c645d:0027",
+          "quote": "AGM означают Absorbed Glass Mat – впитывающие прокладки из стекловолокна"
+        }
+      ],
+      "quotes": [
+        {
+          "source": "pdf",
+          "section": "4. Как обращаться с необслуживаемыми аккумуляторами",
+          "page": 10,
+          "chunk_id": "8d5f5c65468c645d:0027",
+          "text": "AGM означают Absorbed Glass Mat – впитывающие прокладки из стекловолокна"
+        }
+      ],
+      "prompt_tokens": 1623,
+      "completion_tokens": 181,
+      "total_prompt_tokens": 3955,
+      "total_completion_tokens": 614,
+      "headroom": 244,
+      "truncated": false,
+      "done_reason": "stop",
+      "elapsed_ms": 22289,
+      "total_duration_ms": 11245,
+      "eval_duration_ms": 5140,
+      "tok_per_sec": 27.547220602090714,
+      "retry_reasons": [
+        "маркер [1] в answer не имеет citations",
+        "в answer нет маркеров [n]"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "8d5f5c65468c645d:0042",
+          "score": 0.032266458495966696,
+          "vector_score": 0.6960968293152784,
+          "section": "5. Гелевые аккумуляторные батареи",
+          "page": 15,
+          "chars": 828,
+          "context_chars": 828
+        },
+        {
+          "rank": 2,
+          "chunk_id": "8d5f5c65468c645d:0027",
+          "score": 0.031754032258064516,
+          "vector_score": 0.6146336678857389,
+          "section": "4. Как обращаться с необслуживаемыми аккумуляторами",
+          "page": 10,
+          "chars": 991,
+          "context_chars": 991
+        },
+        {
+          "rank": 3,
+          "chunk_id": "8d5f5c65468c645d:0028",
+          "score": 0.01639344262295082,
+          "section": "4. Как обращаться с необслуживаемыми аккумуляторами",
+          "page": 10,
+          "chars": 469,
+          "context_chars": 469
+        }
+      ],
+      "context_mode": "full",
+      "original_context_chars": 2288,
+      "context_chars": 2288,
+      "context_chunks": 3
+    }
+  ]
+}

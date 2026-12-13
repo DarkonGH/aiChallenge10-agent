@@ -62,6 +62,7 @@ type Result struct {
 	Truncated             bool                     `json:"truncated"`
 	DoneReason            string                   `json:"done_reason,omitempty"`
 	ElapsedMS             int64                    `json:"elapsed_ms"`
+	TTFBMS                int64                    `json:"ttfb_ms,omitempty"`
 	TotalDurationMS       int64                    `json:"total_duration_ms,omitempty"`
 	EvalDurationMS        int64                    `json:"eval_duration_ms,omitempty"`
 	TokPerSec             float64                  `json:"tok_per_sec,omitempty"`
@@ -134,8 +135,10 @@ func main() {
 	minScore := flag.Float64("min-score", rag.DefaultHybridMinScore, "порог vector score для hybrid+filter")
 	numCtx := flag.Int("num-ctx", 4096, "размер контекста Ollama")
 	numPredict := flag.Int("num-predict", 768, "максимум токенов ответа")
+	promptMode := flag.String("prompt-mode", "strict", "prompt template: strict, compact, citation-first, few-shot")
 	temperature := flag.Float64("temperature", 0, "температура генерации; 0 для воспроизводимого eval")
 	seed := flag.Int("seed", 42, "seed Ollama; 0 — не передавать")
+	noThink := flag.Bool("no-think", false, "передать think=false в Ollama (для Qwen3)")
 	schemaRetries := flag.Int("schema-retries", 2, "сколько раз перезапрашивать при невалидном JSON")
 	contextModeFlag := flag.String("context-mode", string(rag.ContextFull), "стратегия контекста: full, window, summary, facts")
 	contextWindow := flag.Int("context-window", 3, "сколько чанков оставить в режиме window")
@@ -194,6 +197,11 @@ func main() {
 		contextLimit = 0
 	}
 
+	var think *bool
+	if *noThink {
+		v := false
+		think = &v
+	}
 	answerer := &rag.StructuredAnswerer{
 		Client:       structuredClient,
 		Model:        *model,
@@ -203,6 +211,8 @@ func main() {
 		MaxRetries:   *schemaRetries,
 		Temperature:  *temperature,
 		Seed:         *seed,
+		PromptMode:   *promptMode,
+		Think:        think,
 	}
 	results := make([]Result, 0, len(questions))
 	contextOpts := rag.ContextOptions{
@@ -218,8 +228,8 @@ func main() {
 		if tag == "" {
 			tag = "control"
 		}
-		fmt.Printf("%-3s %-7s schema=%-5v retries=%d correct=%-5v refused=%-5v prompt=%d\n",
-			q.ID, tag, res.SchemaOK, res.Retries, res.Correct, res.Refused, res.PromptTokens)
+		fmt.Printf("%-3s %-7s schema=%-5v retries=%d correct=%-5v refused=%-5v prompt=%d ttfb=%d\n",
+			q.ID, tag, res.SchemaOK, res.Retries, res.Correct, res.Refused, res.PromptTokens, res.TTFBMS)
 	}
 
 	summary := summarize(*model, providerName, string(contextMode), *contextWindow, *maxChunkChars, *maxTotalChars, results)
@@ -284,6 +294,7 @@ func runOne(ctx context.Context, idx *rag.Index, answerer *rag.StructuredAnswere
 		return res
 	}
 	res.Answer = answer.Text
+	res.TTFBMS = answer.TTFBMS
 	res.Raw = answer.Raw
 	res.Refused = answer.Refused
 	res.SchemaOK = answer.SchemaOK

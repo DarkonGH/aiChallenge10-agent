@@ -1,0 +1,655 @@
+{
+  "summary": {
+    "model": "qwen2.5:14b-instruct-q8_0",
+    "provider": "ollama",
+    "questions": 10,
+    "controls": 10,
+    "traps": 0,
+    "correct": 2,
+    "refused_controls": 7,
+    "schema_ok": 10,
+    "schema_failed": 0,
+    "retried_questions": 10,
+    "total_retries": 10,
+    "max_retries": 1,
+    "control_generated": 10,
+    "control_schema_ok": 10,
+    "control_schema_failed": 0,
+    "control_first_pass": 0,
+    "control_retried_questions": 10,
+    "control_total_retries": 10,
+    "control_max_retries": 1,
+    "trap_exact": 0,
+    "trap_explicit": 0,
+    "trap_invented": 0,
+    "truncated": 0,
+    "prompt_tokens_max": 514,
+    "prompt_tokens_avg": 514,
+    "completion_tokens_avg": 94.1,
+    "elapsed_avg_ms": 29391.8,
+    "elapsed_median_ms": 28164,
+    "elapsed_max_ms": 48579,
+    "tok_per_sec_avg": 13.28151725796505,
+    "temperature": 0,
+    "seed": 42,
+    "num_predict": 768,
+    "context_mode": "full",
+    "context_window": 3,
+    "max_chunk_chars": 600,
+    "max_total_chars": 2500,
+    "original_context_chars": 17839,
+    "context_chars": 17839,
+    "context_chunks": 20,
+    "compression_ratio": 1
+  },
+  "results": [
+    {
+      "id": "1",
+      "kind": "control",
+      "question": "Какие три разновидности свинцово-кислотных аккумуляторов описаны в документе?",
+      "search_query": "разновидности свинцово-кислотных аккумуляторов виды типы три разновидности",
+      "answer": "Не знаю. В найденных фрагментах нет ответа на этот вопрос. Уточните, пожалуйста, вопрос или укажите раздел документа.",
+      "raw": "{\n  \"answer\": \"Не знаю.\",\n  \"citations\": [],\n  \"refused\": true\n}",
+      "refused": true,
+      "correct": false,
+      "retrieval_hit": true,
+      "schema_ok": true,
+      "attempts": 2,
+      "retries": 1,
+      "num_calls": 2,
+      "prompt_tokens": 514,
+      "completion_tokens": 24,
+      "total_prompt_tokens": 1247,
+      "total_completion_tokens": 556,
+      "headroom": 486,
+      "truncated": false,
+      "done_reason": "stop",
+      "elapsed_ms": 48579,
+      "ttfb_ms": 11228,
+      "total_duration_ms": 44102,
+      "eval_duration_ms": 32874,
+      "tok_per_sec": 11.445274707178,
+      "retry_reasons": [
+        "цитата для [2] не является дословной подстрокой чанка 8d5f5c65468c645d:0005"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "8d5f5c65468c645d:0003",
+          "score": 0.03278688524590164,
+          "vector_score": 0.7206218665127333,
+          "section": "2. Разновидности аккумуляторов",
+          "page": 1,
+          "chars": 574,
+          "context_chars": 574
+        },
+        {
+          "rank": 2,
+          "chunk_id": "8d5f5c65468c645d:0005",
+          "score": 0.030776515151515152,
+          "vector_score": 0.6138055499760149,
+          "section": "2. Разновидности аккумуляторов",
+          "page": 2,
+          "chars": 991,
+          "context_chars": 991
+        }
+      ],
+      "context_mode": "full",
+      "original_context_chars": 1565,
+      "context_chars": 1565,
+      "context_chunks": 2
+    },
+    {
+      "id": "2",
+      "kind": "control",
+      "question": "Какое номинальное напряжение имеет стандартная автомобильная свинцово-кислотная батарея и сколько в ней элементов?",
+      "search_query": "номинальное напряжение стандартной автомобильной свинцово-кислотной батареи 12 В количество элементов 6 банок",
+      "answer": "Стандартная автомобильная свинцово-кислотная батарея имеет номинальное напряжение около 12.6 вольт и состоит из 6 элементов.[1]\n\nИсточники и цитаты:\n[1] «Наиболее распространенная конфигурация АКБ имеет 6 элементов, каждый из которых вырабатывает напряжение около 2.1 вольт.…» (pdf · 2. Разновидности аккумуляторов · стр. 1 · chunk 8d5f5c65468c645d:0003)",
+      "raw": "{\"answer\": \"Стандартная автомобильная свинцово-кислотная батарея имеет номинальное напряжение около 12.6 вольт и состоит из 6 элементов.[1]\", \"citations\": [{\"chunk_id\": \"8d5f5c65468c645d:0003\", \"marker\": 1, \"quote\": \"Наиболее распространенная конфигурация АКБ имеет 6 элементов, каждый из которых вырабатывает напряжение около 2.1 вольт. Отсюда полное напряжение на АКБ около 12.6 вольт.\"}],\"refused\": false}",
+      "refused": false,
+      "correct": true,
+      "retrieval_hit": true,
+      "schema_ok": true,
+      "attempts": 2,
+      "retries": 1,
+      "num_calls": 2,
+      "citations": [
+        {
+          "marker": 1,
+          "chunk_id": "8d5f5c65468c645d:0003",
+          "quote": "Наиболее распространенная конфигурация АКБ имеет 6 элементов, каждый из которых вырабатывает напряжение около 2.1 вольт. Отсюда полное напряжение на АКБ около 12.6 вольт."
+        }
+      ],
+      "quotes": [
+        {
+          "source": "pdf",
+          "section": "2. Разновидности аккумуляторов",
+          "page": 1,
+          "chunk_id": "8d5f5c65468c645d:0003",
+          "text": "Наиболее распространенная конфигурация АКБ имеет 6 элементов, каждый из которых вырабатывает напряжение около 2.1 вольт. Отсюда полное напряжение на АКБ около 12.6 вольт."
+        }
+      ],
+      "prompt_tokens": 514,
+      "completion_tokens": 163,
+      "total_prompt_tokens": 1378,
+      "total_completion_tokens": 327,
+      "headroom": 347,
+      "truncated": false,
+      "done_reason": "stop",
+      "elapsed_ms": 24751,
+      "ttfb_ms": 2095,
+      "total_duration_ms": 12218,
+      "eval_duration_ms": 10123,
+      "tok_per_sec": 13.211587410609672,
+      "retry_reasons": [
+        "в answer нет маркеров [n]"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "8d5f5c65468c645d:0015",
+          "score": 0.032266458495966696,
+          "vector_score": 0.6682887908266649,
+          "section": "3. Заряд свинцово-кислотного аккумулятора.",
+          "page": 6,
+          "chars": 860,
+          "context_chars": 860
+        },
+        {
+          "rank": 2,
+          "chunk_id": "8d5f5c65468c645d:0003",
+          "score": 0.03131881575727918,
+          "vector_score": 0.746620606334665,
+          "section": "2. Разновидности аккумуляторов",
+          "page": 1,
+          "chars": 574,
+          "context_chars": 574
+        }
+      ],
+      "context_mode": "full",
+      "original_context_chars": 1434,
+      "context_chars": 1434,
+      "context_chunks": 2
+    },
+    {
+      "id": "3",
+      "kind": "control",
+      "question": "Чем опасен глубокий переразряд свинцово-кислотного аккумулятора?",
+      "search_query": "глубокий переразряд свинцово-кислотного аккумулятора опасность последствия сульфатация пластин потеря емкости",
+      "answer": "Глубокий переразряд свинцово-кислотного аккумулятора вреден, так как уменьшает разрядную емкость и понижает срок службы аккумулятора [154].\n\nИсточники и цитаты:\n[154] «Переразряд также вреден для свинцово-кислотных батарей, как и перезаряд. При многократных переразрядах уменьшается разря…» (pdf · 4. Как обращаться с необслуживаемыми аккумуляторами · стр. 14 · chunk 8d5f5c65468c645d:0035)",
+      "raw": "{\n  \"answer\": \"Глубокий переразряд свинцово-кислотного аккумулятора вреден, так как уменьшает разрядную емкость и понижает срок службы аккумулятора [154].\",\n  \"citations\": [\n    {\n      \"chunk_id\": \"8d5f5c65468c645d:0035\",\n      \"marker\": 154,\n      \"quote\": \"Переразряд также вреден для свинцово-кислотных батарей, как и перезаряд. При многократных переразрядах уменьшается разрядная емкость и понижается срок службы аккумулятора.\"\n    }\n  ],\n  \"refused\": false\n}",
+      "refused": false,
+      "correct": false,
+      "retrieval_hit": false,
+      "schema_ok": true,
+      "attempts": 2,
+      "retries": 1,
+      "num_calls": 2,
+      "citations": [
+        {
+          "marker": 154,
+          "chunk_id": "8d5f5c65468c645d:0035",
+          "quote": "Переразряд также вреден для свинцово-кислотных батарей, как и перезаряд. При многократных переразрядах уменьшается разрядная емкость и понижается срок службы аккумулятора."
+        }
+      ],
+      "quotes": [
+        {
+          "source": "pdf",
+          "section": "4. Как обращаться с необслуживаемыми аккумуляторами",
+          "page": 14,
+          "chunk_id": "8d5f5c65468c645d:0035",
+          "text": "Переразряд также вреден для свинцово-кислотных батарей, как и перезаряд. При многократных переразрядах уменьшается разрядная емкость и понижается срок службы аккумулятора."
+        }
+      ],
+      "prompt_tokens": 514,
+      "completion_tokens": 195,
+      "total_prompt_tokens": 1489,
+      "total_completion_tokens": 470,
+      "headroom": 315,
+      "truncated": false,
+      "done_reason": "stop",
+      "elapsed_ms": 35254,
+      "ttfb_ms": 2064,
+      "total_duration_ms": 19061,
+      "eval_duration_ms": 16997,
+      "tok_per_sec": 13.331820502638,
+      "retry_reasons": [
+        "в answer нет маркеров [n]"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "8d5f5c65468c645d:0016",
+          "score": 0.03177805800756621,
+          "vector_score": 0.6272921412887145,
+          "section": "3. Заряд свинцово-кислотного аккумулятора.",
+          "page": 6,
+          "chars": 786,
+          "context_chars": 786
+        },
+        {
+          "rank": 2,
+          "chunk_id": "8d5f5c65468c645d:0035",
+          "score": 0.029827662395050816,
+          "vector_score": 0.6816600180503585,
+          "section": "4. Как обращаться с необслуживаемыми аккумуляторами",
+          "page": 14,
+          "chars": 1262,
+          "context_chars": 1262
+        }
+      ],
+      "context_mode": "full",
+      "original_context_chars": 2048,
+      "context_chars": 2048,
+      "context_chunks": 2
+    },
+    {
+      "id": "4",
+      "kind": "control",
+      "question": "Почему свинцово-кальциевые аккумуляторы требуют более высокого зарядного напряжения?",
+      "search_query": "свинцово-кальциевые аккумуляторы повышенное зарядное напряжение причина кальций в пластинах",
+      "answer": "Не знаю. В найденных фрагментах нет ответа на этот вопрос. Уточните, пожалуйста, вопрос или укажите раздел документа.",
+      "raw": "{\"answer\": \"Не знаю. Вопрос содержит неточность, связанную с зарядным напряжением для свинцово-кальциевых аккумуляторов. Документы не содержат информации о том, что они требуют более высокого зарядного напряжения.\", \"citations\": [],\"refused\": true}",
+      "refused": true,
+      "correct": false,
+      "retrieval_hit": true,
+      "schema_ok": true,
+      "attempts": 2,
+      "retries": 1,
+      "num_calls": 2,
+      "prompt_tokens": 514,
+      "completion_tokens": 80,
+      "total_prompt_tokens": 1444,
+      "total_completion_tokens": 313,
+      "headroom": 430,
+      "truncated": false,
+      "done_reason": "stop",
+      "elapsed_ms": 25491,
+      "ttfb_ms": 2131,
+      "total_duration_ms": 16685,
+      "eval_duration_ms": 14554,
+      "tok_per_sec": 12.278843513396886,
+      "retry_reasons": [
+        "answer отказывается, но refused=false"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "8d5f5c65468c645d:0005",
+          "score": 0.03177805800756621,
+          "vector_score": 0.6408848047367093,
+          "section": "2. Разновидности аккумуляторов",
+          "page": 2,
+          "chars": 991,
+          "context_chars": 991
+        },
+        {
+          "rank": 2,
+          "chunk_id": "8d5f5c65468c645d:0203",
+          "score": 0.029910714285714284,
+          "vector_score": 0.6168823600190294,
+          "section": "12. Устройство и емкость автомобильного аккумулятора",
+          "page": 56,
+          "chars": 653,
+          "context_chars": 653
+        }
+      ],
+      "context_mode": "full",
+      "original_context_chars": 1644,
+      "context_chars": 1644,
+      "context_chunks": 2
+    },
+    {
+      "id": "5",
+      "kind": "control",
+      "question": "Чем гелевый аккумулятор отличается от обычного свинцово-кислотного?",
+      "search_query": "гелевый аккумулятор отличие от обычного свинцово-кислотного аккумулятора GEL AGM электролит",
+      "answer": "Не знаю. В найденных фрагментах нет ответа на этот вопрос. Уточните, пожалуйста, вопрос или укажите раздел документа.",
+      "raw": "{\"answer\": \"Не знаю. Пожалуйста, уточните вопрос.\", \"citations\": [],\"refused\": true}",
+      "refused": true,
+      "correct": false,
+      "retrieval_hit": true,
+      "schema_ok": true,
+      "attempts": 2,
+      "retries": 1,
+      "num_calls": 2,
+      "prompt_tokens": 514,
+      "completion_tokens": 32,
+      "total_prompt_tokens": 1213,
+      "total_completion_tokens": 477,
+      "headroom": 478,
+      "truncated": false,
+      "done_reason": "stop",
+      "elapsed_ms": 32445,
+      "ttfb_ms": 2132,
+      "total_duration_ms": 29648,
+      "eval_duration_ms": 27517,
+      "tok_per_sec": 14.701803051317615,
+      "retry_reasons": [
+        "в answer нет маркеров [n]"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "8d5f5c65468c645d:0045",
+          "score": 0.03252247488101534,
+          "vector_score": 0.7110024024095045,
+          "section": "5. Гелевые аккумуляторные батареи",
+          "page": 16,
+          "chars": 1316,
+          "context_chars": 1316
+        },
+        {
+          "rank": 2,
+          "chunk_id": "8d5f5c65468c645d:0042",
+          "score": 0.032018442622950824,
+          "vector_score": 0.7534938758199656,
+          "section": "5. Гелевые аккумуляторные батареи",
+          "page": 15,
+          "chars": 828,
+          "context_chars": 828
+        }
+      ],
+      "context_mode": "full",
+      "original_context_chars": 2144,
+      "context_chars": 2144,
+      "context_chunks": 2
+    },
+    {
+      "id": "6",
+      "kind": "control",
+      "question": "Как правильно хранить свинцово-кислотный аккумулятор?",
+      "search_query": "правила хранения свинцово-кислотного аккумулятора температура заряд саморазряд обслуживание",
+      "answer": "Не знаю. В найденных фрагментах нет ответа на этот вопрос. Уточните, пожалуйста, вопрос или укажите раздел документа.",
+      "raw": "{\"answer\": \"Не знаю. Пожалуйста, уточните вопрос.\", \"citations\": [],\"refused\": true}",
+      "refused": true,
+      "correct": false,
+      "retrieval_hit": true,
+      "schema_ok": true,
+      "attempts": 2,
+      "retries": 1,
+      "num_calls": 2,
+      "prompt_tokens": 514,
+      "completion_tokens": 32,
+      "total_prompt_tokens": 1213,
+      "total_completion_tokens": 465,
+      "headroom": 478,
+      "truncated": false,
+      "done_reason": "stop",
+      "elapsed_ms": 30837,
+      "ttfb_ms": 2060,
+      "total_duration_ms": 28764,
+      "eval_duration_ms": 26705,
+      "tok_per_sec": 15.079287868469695,
+      "retry_reasons": [
+        "в answer нет маркеров [n]"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "8d5f5c65468c645d:0019",
+          "score": 0.03278688524590164,
+          "vector_score": 0.7404850465754258,
+          "section": "3. Заряд свинцово-кислотного аккумулятора.",
+          "page": 8,
+          "chars": 1225,
+          "context_chars": 1225
+        },
+        {
+          "rank": 2,
+          "chunk_id": "8d5f5c65468c645d:0020",
+          "score": 0.03200204813108039,
+          "vector_score": 0.720385477579373,
+          "section": "3. Заряд свинцово-кислотного аккумулятора.",
+          "page": 9,
+          "chars": 507,
+          "context_chars": 507
+        }
+      ],
+      "context_mode": "full",
+      "original_context_chars": 1732,
+      "context_chars": 1732,
+      "context_chunks": 2
+    },
+    {
+      "id": "7",
+      "kind": "control",
+      "question": "Что такое сульфатация пластин и почему она мешает заряду?",
+      "search_query": "сульфатация пластин аккумулятора что это такое причины почему мешает заряду механизм",
+      "answer": "Не знаю. В найденных фрагментах нет ответа на этот вопрос. Уточните, пожалуйста, вопрос или укажите раздел документа.",
+      "raw": "{\"answer\": \"Не знаю. Процесс сульфатации пластин аккумулятора не описан в предоставленных данных.\", \"citations\": [],\"refused\": true}",
+      "refused": true,
+      "correct": false,
+      "retrieval_hit": true,
+      "schema_ok": true,
+      "attempts": 2,
+      "retries": 1,
+      "num_calls": 2,
+      "prompt_tokens": 514,
+      "completion_tokens": 43,
+      "total_prompt_tokens": 1432,
+      "total_completion_tokens": 261,
+      "headroom": 467,
+      "truncated": false,
+      "done_reason": "stop",
+      "elapsed_ms": 19856,
+      "ttfb_ms": 2063,
+      "total_duration_ms": 15472,
+      "eval_duration_ms": 13409,
+      "tok_per_sec": 13.144641418211119,
+      "retry_reasons": [
+        "refused=false, но citations пуст"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "8d5f5c65468c645d:0130",
+          "score": 0.03252247488101534,
+          "vector_score": 0.7245454438337702,
+          "section": "9. Новая технология в области сохранения энергии: (РЕКЛАМА):",
+          "page": 38,
+          "chars": 789,
+          "context_chars": 789
+        },
+        {
+          "rank": 2,
+          "chunk_id": "8d5f5c65468c645d:0131",
+          "score": 0.029236022193768675,
+          "vector_score": 0.6045146446272528,
+          "section": "9. Новая технология в области сохранения энергии: (РЕКЛАМА):",
+          "page": 39,
+          "chars": 1313,
+          "context_chars": 1313
+        }
+      ],
+      "context_mode": "full",
+      "original_context_chars": 2102,
+      "context_chars": 2102,
+      "context_chunks": 2
+    },
+    {
+      "id": "8",
+      "kind": "control",
+      "question": "Почему в свинцово-сурьмянистых аккумуляторах приходится чаще доливать воду?",
+      "search_query": "свинцово-сурьмянистые аккумуляторы частая доливка воды причина потери воды электролиз сурьма",
+      "answer": "Не знаю. В найденных фрагментах нет ответа на этот вопрос. Уточните, пожалуйста, вопрос или укажите раздел документа.",
+      "raw": "{\"answer\": \"Не знаю. Вопрос не может быть ответить по предоставленным данным, так как в документе нет информации о частоте доливки воды в свинцово-сурьмянистые аккумуляторы.\", \"citations\": [],\"refused\": true}",
+      "refused": true,
+      "correct": false,
+      "retrieval_hit": false,
+      "schema_ok": true,
+      "attempts": 2,
+      "retries": 1,
+      "num_calls": 2,
+      "prompt_tokens": 514,
+      "completion_tokens": 67,
+      "total_prompt_tokens": 1390,
+      "total_completion_tokens": 243,
+      "headroom": 443,
+      "truncated": false,
+      "done_reason": "stop",
+      "elapsed_ms": 18488,
+      "ttfb_ms": 2058,
+      "total_duration_ms": 12892,
+      "eval_duration_ms": 10834,
+      "tok_per_sec": 13.143660752920814,
+      "retry_reasons": [
+        "refused=false, но citations пуст"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "8d5f5c65468c645d:0203",
+          "score": 0.03177805800756621,
+          "vector_score": 0.6804755515558214,
+          "section": "12. Устройство и емкость автомобильного аккумулятора",
+          "page": 56,
+          "chars": 653,
+          "context_chars": 653
+        },
+        {
+          "rank": 2,
+          "chunk_id": "8d5f5c65468c645d:0217",
+          "score": 0.03055037313432836,
+          "vector_score": 0.6265533555974625,
+          "section": "12. Устройство и емкость автомобильного аккумулятора",
+          "page": 59,
+          "chars": 1044,
+          "context_chars": 1044
+        }
+      ],
+      "context_mode": "full",
+      "original_context_chars": 1697,
+      "context_chars": 1697,
+      "context_chunks": 2
+    },
+    {
+      "id": "9",
+      "kind": "control",
+      "question": "Что такое AGM-аккумулятор и где в нём находится электролит?",
+      "search_query": "AGM-аккумулятор где находится электролит устройство",
+      "answer": "AGM-аккумуляторы (Absorbed Glass Mat) имеют между пластинами вложены «промокашки» из стекловолокна, электролит поднимается по этим прокладкам, как по фитилю.[1]\n\nИсточники и цитаты:\n[1] «в аккумуляторах вместо конвертов-сепараторов, увеличивающих внутреннее сопротивление батареи, между пластинами вложены «…» (pdf · 4. Как обращаться с необслуживаемыми аккумуляторами · стр. 10 · chunk 8d5f5c65468c645d:0027)",
+      "raw": "{ \"answer\": \"AGM-аккумуляторы (Absorbed Glass Mat) имеют между пластинами вложены «промокашки» из стекловолокна, электролит поднимается по этим прокладкам, как по фитилю.[1]\", \"citations\": [ { \"chunk_id\": \"8d5f5c65468c645d:0027\", \"marker\": 1, \"quote\": \"в аккумуляторах вместо конвертов-сепараторов, увеличивающих внутреннее сопротивление батареи, между пластинами вложены «промокашки» из стекловолокна, причем весь пакет сильно сжат упругим пластиковым корпусом батареи. Электролит (он обычный, в отличие от настоящих гелевых батарей, где его загущают добавками двуокиси кремния) поднимается по прокладкам, как по фитилю.\" } ], \"refused\": false }",
+      "refused": false,
+      "correct": true,
+      "retrieval_hit": true,
+      "schema_ok": true,
+      "attempts": 2,
+      "retries": 1,
+      "num_calls": 2,
+      "citations": [
+        {
+          "marker": 1,
+          "chunk_id": "8d5f5c65468c645d:0027",
+          "quote": "в аккумуляторах вместо конвертов-сепараторов, увеличивающих внутреннее сопротивление батареи, между пластинами вложены «промокашки» из стекловолокна, причем весь пакет сильно сжат упругим пластиковым корпусом батареи. Электролит (он обычный, в отличие от настоящих гелевых батарей, где его загущают добавками двуокиси кремния) поднимается по прокладкам, как по фитилю."
+        }
+      ],
+      "quotes": [
+        {
+          "source": "pdf",
+          "section": "4. Как обращаться с необслуживаемыми аккумуляторами",
+          "page": 10,
+          "chunk_id": "8d5f5c65468c645d:0027",
+          "text": "в аккумуляторах вместо конвертов-сепараторов, увеличивающих внутреннее сопротивление батареи, между пластинами вложены «промокашки» из стекловолокна, причем весь пакет сильно сжат упругим пластиковым корпусом батареи. Электролит (он обычный, в отличие от настоящих гелевых батарей, где его загущают добавками двуокиси кремния) поднимается по прокладкам, как по фитилю."
+        }
+      ],
+      "prompt_tokens": 514,
+      "completion_tokens": 258,
+      "total_prompt_tokens": 1472,
+      "total_completion_tokens": 517,
+      "headroom": 252,
+      "truncated": false,
+      "done_reason": "stop",
+      "elapsed_ms": 35743,
+      "ttfb_ms": 2057,
+      "total_duration_ms": 18026,
+      "eval_duration_ms": 15970,
+      "tok_per_sec": 14.464370646000615,
+      "retry_reasons": [
+        "в answer нет маркеров [n]"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "8d5f5c65468c645d:0042",
+          "score": 0.032266458495966696,
+          "vector_score": 0.6960968293152784,
+          "section": "5. Гелевые аккумуляторные батареи",
+          "page": 15,
+          "chars": 828,
+          "context_chars": 828
+        },
+        {
+          "rank": 2,
+          "chunk_id": "8d5f5c65468c645d:0027",
+          "score": 0.031754032258064516,
+          "vector_score": 0.6146336678857389,
+          "section": "4. Как обращаться с необслуживаемыми аккумуляторами",
+          "page": 10,
+          "chars": 991,
+          "context_chars": 991
+        }
+      ],
+      "context_mode": "full",
+      "original_context_chars": 1819,
+      "context_chars": 1819,
+      "context_chunks": 2
+    },
+    {
+      "id": "10",
+      "kind": "control",
+      "question": "Какие меры безопасности важны при обслуживании свинцово-кислотных аккумуляторов?",
+      "search_query": "меры безопасности при обслуживании свинцово-кислотных аккумуляторов электролит кислота СИЗ охрана труда",
+      "answer": "Не знаю. В найденных фрагментах нет ответа на этот вопрос. Уточните, пожалуйста, вопрос или укажите раздел документа.",
+      "raw": "{ \"answer\": \"Не знаю. В документе нет информации о том, как правильно обслуживать свинцово-кислотные аккумуляторы.\",\n\"citations\": [],\n\"refused\": true}",
+      "refused": true,
+      "correct": false,
+      "retrieval_hit": true,
+      "schema_ok": true,
+      "attempts": 2,
+      "retries": 1,
+      "num_calls": 2,
+      "prompt_tokens": 514,
+      "completion_tokens": 47,
+      "total_prompt_tokens": 1434,
+      "total_completion_tokens": 270,
+      "headroom": 463,
+      "truncated": false,
+      "done_reason": "stop",
+      "elapsed_ms": 22474,
+      "ttfb_ms": 2056,
+      "total_duration_ms": 15829,
+      "eval_duration_ms": 13773,
+      "tok_per_sec": 12.01388270890807,
+      "retry_reasons": [
+        "в answer нет маркеров [n]"
+      ],
+      "hits": [
+        {
+          "rank": 1,
+          "chunk_id": "8d5f5c65468c645d:0218",
+          "score": 0.03252247488101534,
+          "vector_score": 0.6284113798321569,
+          "section": "12. Устройство и емкость автомобильного аккумулятора",
+          "page": 59,
+          "chars": 880,
+          "context_chars": 880
+        },
+        {
+          "rank": 2,
+          "chunk_id": "8d5f5c65468c645d:0219",
+          "score": 0.032266458495966696,
+          "vector_score": 0.6466835229423176,
+          "section": "12. Устройство и емкость автомобильного аккумулятора",
+          "page": 59,
+          "chars": 774,
+          "context_chars": 774
+        }
+      ],
+      "context_mode": "full",
+      "original_context_chars": 1654,
+      "context_chars": 1654,
+      "context_chunks": 2
+    }
+  ]
+}
