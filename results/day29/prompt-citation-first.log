@@ -1,0 +1,22 @@
+1   control schema=true  retries=0 correct=true  refused=false prompt=1562 ttfb=5387
+2   control schema=true  retries=1 correct=true  refused=false prompt=1499 ttfb=4589
+3   control schema=true  retries=0 correct=false refused=false prompt=1656 ttfb=6906
+4   control schema=true  retries=1 correct=false refused=true  prompt=1676 ttfb=5379
+5   control schema=true  retries=0 correct=true  refused=false prompt=1882 ttfb=6311
+6   control schema=true  retries=1 correct=false refused=true  prompt=1832 ttfb=6093
+7   control schema=true  retries=0 correct=true  refused=false prompt=1757 ttfb=5820
+8   control schema=true  retries=0 correct=true  refused=false prompt=1623 ttfb=5273
+9   control schema=true  retries=0 correct=true  refused=false prompt=1491 ttfb=4591
+10  control schema=true  retries=1 correct=false refused=false prompt=1519 ttfb=4711
+
+отчёт: results/day29/prompt-citation-first.json
+
+qwen2.5:14b-instruct-q8_0 · ollama
+control:          6/10 верных, отказов 2
+traps:            exact 0, explicit 0, invented 0
+schema:           ok 10, failed 0, с ретраями 4
+retries:          всего 4, максимум 1
+format control:   generated 10/10, schema ok 10/10, с первого раза 6/10, с ретраями 4/10, ретраев 4, max 1
+speed:            avg 29783 ms, median 28469 ms, max 47344 ms, avg 12.1 tok/s
+context:          max prompt 1882, avg prompt 1650, avg completion 244, truncated 0
+context mode:     full, chunks 30, chars 27342/27342 (100%), window 3, chunk max 600, total max 2500

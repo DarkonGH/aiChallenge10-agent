@@ -1,0 +1,22 @@
+1   control schema=false retries=2 correct=false refused=true  prompt=1573 ttfb=7326
+2   control schema=true  retries=0 correct=true  refused=false prompt=1510 ttfb=5298
+3   control schema=true  retries=0 correct=false refused=false prompt=1667 ttfb=6070
+4   control schema=true  retries=0 correct=true  refused=false prompt=1687 ttfb=6156
+5   control schema=true  retries=2 correct=false refused=true  prompt=1893 ttfb=6209
+6   control schema=true  retries=1 correct=true  refused=false prompt=1843 ttfb=6473
+7   control schema=true  retries=0 correct=true  refused=false prompt=1768 ttfb=6286
+8   control schema=true  retries=0 correct=true  refused=false prompt=1634 ttfb=5154
+9   control schema=true  retries=1 correct=true  refused=false prompt=1502 ttfb=4630
+10  control schema=true  retries=0 correct=false refused=false prompt=1530 ttfb=5203
+
+отчёт: results/day29/prompt-few-shot.json
+
+qwen2.5:14b-instruct-q8_0 · ollama
+control:          6/10 верных, отказов 2
+traps:            exact 0, explicit 0, invented 0
+schema:           ok 9, failed 1, с ретраями 4
+retries:          всего 6, максимум 2
+format control:   generated 10/10, schema ok 9/10, с первого раза 6/10, с ретраями 4/10, ретраев 6, max 2
+speed:            avg 30080 ms, median 23371 ms, max 58499 ms, avg 11.6 tok/s
+context:          max prompt 1893, avg prompt 1661, avg completion 218, truncated 0
+context mode:     full, chunks 30, chars 27342/27342 (100%), window 3, chunk max 600, total max 2500

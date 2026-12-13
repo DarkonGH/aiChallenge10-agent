@@ -1,0 +1,22 @@
+1   control schema=true  retries=1 correct=false refused=true  prompt=1694 ttfb=6459
+2   control schema=true  retries=1 correct=true  refused=false prompt=1631 ttfb=2386
+3   control schema=true  retries=0 correct=false refused=false prompt=1788 ttfb=2702
+4   control schema=true  retries=2 correct=false refused=true  prompt=1808 ttfb=3797
+5   control schema=true  retries=2 correct=false refused=true  prompt=2014 ttfb=3222
+6   control schema=false retries=2 correct=false refused=true  prompt=1964 ttfb=3045
+7   control schema=true  retries=2 correct=false refused=true  prompt=1889 ttfb=2911
+8   control schema=true  retries=0 correct=true  refused=false prompt=1755 ttfb=2628
+9   control schema=true  retries=2 correct=true  refused=false prompt=1623 ttfb=2300
+10  control schema=true  retries=1 correct=false refused=false prompt=1651 ttfb=2362
+
+отчёт: results/day29/matrix-qwen25-7b-q4.json
+
+qwen2.5:7b · ollama
+control:          3/10 верных, отказов 5
+traps:            exact 0, explicit 0, invented 0
+schema:           ok 9, failed 1, с ретраями 8
+retries:          всего 13, максимум 2
+format control:   generated 10/10, schema ok 9/10, с первого раза 2/10, с ретраями 8/10, ретраев 13, max 2
+speed:            avg 18180 ms, median 18253 ms, max 39810 ms, avg 34.4 tok/s
+context:          max prompt 2014, avg prompt 1782, avg completion 130, truncated 0
+context mode:     full, chunks 30, chars 27342/27342 (100%), window 3, chunk max 600, total max 2500

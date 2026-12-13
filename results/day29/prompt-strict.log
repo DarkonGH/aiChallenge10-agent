@@ -1,0 +1,22 @@
+1   control schema=true  retries=0 correct=true  refused=false prompt=1694 ttfb=13410
+2   control schema=true  retries=0 correct=true  refused=false prompt=1631 ttfb=7897
+3   control schema=true  retries=0 correct=false refused=false prompt=1788 ttfb=9334
+4   control schema=false retries=2 correct=false refused=true  prompt=1808 ttfb=26850
+5   control schema=true  retries=2 correct=true  refused=false prompt=2014 ttfb=31370
+6   control schema=true  retries=1 correct=false refused=true  prompt=1964 ttfb=30279
+7   control schema=true  retries=2 correct=false refused=true  prompt=1889 ttfb=17464
+8   control schema=true  retries=0 correct=true  refused=false prompt=1755 ttfb=15935
+9   control schema=true  retries=0 correct=true  refused=false prompt=1623 ttfb=14390
+10  control schema=true  retries=0 correct=false refused=false prompt=1651 ttfb=4845
+
+отчёт: results/day29/prompt-strict.json
+
+qwen2.5:14b-instruct-q8_0 · ollama
+control:          5/10 верных, отказов 3
+traps:            exact 0, explicit 0, invented 0
+schema:           ok 9, failed 1, с ретраями 4
+retries:          всего 7, максимум 2
+format control:   generated 10/10, schema ok 9/10, с первого раза 6/10, с ретраями 4/10, ретраев 7, max 2
+speed:            avg 94645 ms, median 53898 ms, max 376737 ms, avg 5.7 tok/s
+context:          max prompt 2014, avg prompt 1782, avg completion 206, truncated 0
+context mode:     full, chunks 30, chars 27342/27342 (100%), window 3, chunk max 600, total max 2500

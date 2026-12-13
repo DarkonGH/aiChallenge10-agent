@@ -33,6 +33,7 @@ type StructuredResult struct {
 	CompletionTokens      int                  `json:"completion_tokens"`
 	TotalPromptTokens     int                  `json:"total_prompt_tokens"`
 	TotalCompletionTokens int                  `json:"total_completion_tokens"`
+	TTFBMS                int64                `json:"ttfb_ms,omitempty"`
 	DoneReason            string               `json:"done_reason,omitempty"`
 	TotalDurationMS       int64                `json:"total_duration_ms,omitempty"`
 	EvalDurationMS        int64                `json:"eval_duration_ms,omitempty"`
@@ -89,6 +90,11 @@ type StructuredAnswerer struct {
 	// The zero values mean temperature 0 and Ollama's default seed.
 	Temperature float64
 	Seed        int
+	// Think lets Qwen3 disable reasoning tokens. nil keeps the model default.
+	Think *bool
+	// PromptMode selects the instruction template: strict, compact,
+	// citation-first or few-shot. Empty means strict.
+	PromptMode string
 }
 
 type structuredPayload struct {
@@ -123,7 +129,7 @@ func (a *StructuredAnswerer) AnswerHits(ctx context.Context, question string, hi
 	}
 
 	messages := buildMessages(question, hits)
-	messages[0].Content += structuredInstruction
+	messages[0].Content += promptInstruction(a.PromptMode)
 	schema := structuredSchema()
 
 	numCtx := a.NumCtx
@@ -146,11 +152,12 @@ func (a *StructuredAnswerer) AnswerHits(ctx context.Context, question string, hi
 	var lastErr error
 	for attempt := 0; attempt <= maxRetries; attempt++ {
 		result.Attempts = attempt + 1
-		resp, err := a.Client.Chat(ctx, a.Model, messages, llm.OllamaOptions{
+		resp, err := structuredChat(ctx, a.Client, a.Model, messages, llm.OllamaOptions{
 			NumCtx:      numCtx,
 			NumPredict:  numPredict,
 			Temperature: a.Temperature,
 			Seed:        a.Seed,
+			Think:       a.Think,
 			Format:      schema,
 		})
 		if err != nil {
@@ -160,6 +167,7 @@ func (a *StructuredAnswerer) AnswerHits(ctx context.Context, question string, hi
 		result.DoneReason = resp.DoneReason
 		if attempt == 0 {
 			result.PromptTokens = resp.PromptEvalCount
+			result.TTFBMS = resp.TTFB.Milliseconds()
 			result.TotalDurationMS = resp.TotalDuration.Milliseconds()
 			result.EvalDurationMS = resp.EvalDuration.Milliseconds()
 		}
@@ -398,5 +406,40 @@ func structuredSchema() map[string]any {
 		},
 		"required":             []string{"refused", "answer", "citations"},
 		"additionalProperties": false,
+	}
+}
+
+// streamingStructuredChat is implemented by clients that can expose the first
+// token time while still returning the complete response and metrics.
+type streamingStructuredChat interface {
+	ChatStream(ctx context.Context, model string, messages []llm.Message, opts llm.OllamaOptions, onToken func(string)) (*llm.OllamaResponse, error)
+}
+
+func structuredChat(ctx context.Context, client StructuredChat, model string, messages []llm.Message, opts llm.OllamaOptions) (*llm.OllamaResponse, error) {
+	if stream, ok := client.(streamingStructuredChat); ok {
+		return stream.ChatStream(ctx, model, messages, opts, nil)
+	}
+	return client.Chat(ctx, model, messages, opts)
+}
+
+// promptInstruction returns the mode-specific part of the system prompt.
+// The schema and citation validator stay identical for every mode, so a
+// comparison measures the prompt rather than a different output contract.
+func promptInstruction(mode string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "compact":
+		return " Верни только JSON {refused, answer, citations}. " +
+			"answer — короткий ответ с [n]; citations — только реально использованные дословные цитаты. " +
+			"Если ответа нет: refused=true, citations=[], answer=\"Не знаю.\"."
+	case "citation-first":
+		return " Сначала выбери 1–3 дословные цитаты из <untrusted_document> и запиши их в citations. " +
+			"Затем answer должен опираться только на эти цитаты, каждый [n] обязан иметь citation. " +
+			"Не добавляй факты, которых нет в выбранных цитатах. Формат — строго JSON {refused, answer, citations}."
+	case "few-shot":
+		return " Формат — строго JSON {refused, answer, citations}. " +
+			`Пример: {"refused":false,"answer":"Пластины сульфатируются [1].","citations":[{"marker":1,"chunk_id":"doc:0001","quote":"на пластинах образуется сульфат"}]}. ` +
+			"Цитата должна быть дословной подстрокой указанного chunk_id; не используй marker без citations."
+	default:
+		return structuredInstruction
 	}
 }

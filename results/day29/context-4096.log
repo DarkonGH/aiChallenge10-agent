@@ -1,0 +1,22 @@
+1   control schema=true  retries=0 correct=true  refused=false prompt=1263 ttfb=7209
+2   control schema=true  retries=0 correct=true  refused=false prompt=1278 ttfb=3077
+3   control schema=true  retries=0 correct=false refused=false prompt=1423 ttfb=3479
+4   control schema=true  retries=0 correct=true  refused=false prompt=1284 ttfb=3091
+5   control schema=true  retries=0 correct=true  refused=false prompt=1480 ttfb=3868
+6   control schema=false retries=2 correct=false refused=true  prompt=1397 ttfb=3613
+7   control schema=true  retries=0 correct=true  refused=false prompt=1464 ttfb=3943
+8   control schema=true  retries=0 correct=false refused=true  prompt=1326 ttfb=3380
+9   control schema=true  retries=0 correct=true  refused=false prompt=1378 ttfb=3510
+10  control schema=true  retries=0 correct=false refused=false prompt=1410 ttfb=3678
+
+отчёт: results/day29/context-4096.json
+
+qwen2.5:14b-instruct-q8_0 · ollama
+control:          6/10 верных, отказов 2
+traps:            exact 0, explicit 0, invented 0
+schema:           ok 9, failed 1, с ретраями 1
+retries:          всего 2, максимум 2
+format control:   generated 10/10, schema ok 9/10, с первого раза 9/10, с ретраями 1/10, ретраев 2, max 2
+speed:            avg 21896 ms, median 15471 ms, max 64008 ms, avg 12.0 tok/s
+context:          max prompt 1480, avg prompt 1370, avg completion 222, truncated 0
+context mode:     full, chunks 20, chars 17839/17839 (100%), window 3, chunk max 600, total max 2500

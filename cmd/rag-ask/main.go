@@ -65,6 +65,7 @@ func main() {
 	numPredict := flag.Int("num-predict", 768, "максимум токенов ответа Ollama")
 	temperature := flag.Float64("temperature", 0, "температура генерации; 0 для воспроизводимого ответа")
 	seed := flag.Int("seed", 42, "seed Ollama; 0 — не передавать")
+	noThink := flag.Bool("no-think", false, "передать think=false в Ollama (для Qwen3)")
 	schemaRetries := flag.Int("schema-retries", 2, "сколько раз перезапрашивать при невалидном JSON")
 	contextModeFlag := flag.String("context-mode", string(rag.ContextFull), "стратегия контекста: full, window, summary, facts")
 	contextWindow := flag.Int("context-window", 3, "сколько чанков оставить в режиме window")
@@ -202,6 +203,11 @@ func main() {
 		},
 	}
 	if providerName == "ollama" {
+		var think *bool
+		if *noThink {
+			v := false
+			think = &v
+		}
 		answerer := &rag.StructuredAnswerer{
 			Client:       ollamaClient,
 			Model:        *model,
@@ -211,6 +217,7 @@ func main() {
 			MaxRetries:   *schemaRetries,
 			Temperature:  *temperature,
 			Seed:         *seed,
+			Think:        think,
 		}
 		answer, err := answerer.AnswerHits(ctx, *question, hits)
 		if err != nil {

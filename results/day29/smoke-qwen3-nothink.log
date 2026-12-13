@@ -1,0 +1,15 @@
+1   control schema=false retries=2 correct=false refused=true  prompt=1696
+3   control schema=false retries=2 correct=false refused=true  prompt=1790
+9   control schema=false retries=2 correct=false refused=true  prompt=1625
+
+отчёт: results/day29/smoke-qwen3-nothink.json
+
+qwen3:30b-a3b · ollama
+control:          0/3 верных, отказов 3
+traps:            exact 0, explicit 0, invented 0
+schema:           ok 0, failed 3, с ретраями 3
+retries:          всего 6, максимум 2
+format control:   generated 3/3, schema ok 0/3, с первого раза 0/3, с ретраями 3/3, ретраев 6, max 2
+speed:            avg 105939 ms, median 78550 ms, max 211142 ms, avg 18.3 tok/s
+context:          max prompt 1790, avg prompt 1704, avg completion 344, truncated 0
+context mode:     full, chunks 9, chars 7755/7755 (100%), window 3, chunk max 600, total max 2500
