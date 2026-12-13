@@ -111,9 +111,9 @@ agent (Go) ──stdio JSON-RPC──> MCP server (Python/Node/Go)
 (`./bin/mcp-cbr`, курс ЦБ РФ), `forex` (`./bin/mcp-forex`, Coinbase spot
 и JSONL-журнал), `forex_summary` (`./bin/mcp-forex-summary`, сводка по
 журналу) и `text` (`./bin/mcp-text`). `notes` и `docs` — два экземпляра
-`filesystem-mcp` — остаются только в `testdata/day20-mcp.json` для демо
+`filesystem-mcp` — остаются только в `testdata/day20/mcp.json` для демо
 маршрутизации и коллизий имён. Для демо дня 18 используется отдельный
-минимальный `testdata/day18-mcp.json` только с `forex`, чтобы не поднимать
+минимальный `testdata/day18/mcp.json` только с `forex`, чтобы не поднимать
 лишние процессы.
 
 ## Апрув
@@ -225,7 +225,7 @@ JSON `{servers:[{name,connected,session,tools,names,error}]}`, где
 `run_tool_schedule`/`run_tool_once` и вызываются через `CallTool` по
 `ToolMeta.Server`/`Remote`. Новый сервер не требует правок Go-кода.
 
-Демо — `testdata/day20-mcp.json`: `notes` и `docs` (два экземпляра
+Демо — `testdata/day20/mcp.json`: `notes` и `docs` (два экземпляра
 `filesystem-mcp` с одинаковым `read_file`), `text`, `forex`, `forex_summary` и недоступный `broken`.
 Сценарии: длинный флоу с `calc` и `save_to_file`, проверка отказа через
 `mcp_status`, повторное чтение через `run_tool_schedule`. Проверка —

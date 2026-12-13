@@ -16,10 +16,10 @@ data=${1:-/tmp/day11-cascade}
 model=${MODEL:-glm-5.3-flash}
 script=/tmp/day11-cascade.txt
 
-questions=$(grep -v '^#' testdata/day11-questions.txt | sed '/^[[:space:]]*$/d')
+questions=$(grep -v '^#' testdata/day11/questions.txt | sed '/^[[:space:]]*$/d')
 
 {
-  cat testdata/day11-memory.txt
+  cat testdata/day11/memory.txt
   echo "/memory"
   echo "$questions"
   for layer in knowledge decisions working profile; do

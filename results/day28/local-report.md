@@ -7,7 +7,7 @@
 ```text
 index:          ~/.local/share/goagent/rag/accumul-structural.json
 retrieval:      hybrid+filter
-rewrite:        cached rewrite из testdata/day23-rewrites.json
+rewrite:        cached rewrite из testdata/day23/rewrites.json
 top-k-before:   50
 top-k:          5
 min-score:      0.60

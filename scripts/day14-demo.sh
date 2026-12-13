@@ -25,7 +25,7 @@ export LLM_INVARIANT_MODEL="$SUMMARY_MODEL"
 
 rm -rf "$DATA"
 mkdir -p "$DATA"
-cp testdata/day14-invariants.json "$DATA/invariants.json"
+cp testdata/day14/invariants.json "$DATA/invariants.json"
 
 ./goagent \
   -data "$DATA" \
@@ -37,5 +37,5 @@ cp testdata/day14-invariants.json "$DATA/invariants.json"
   -invariant-model "$SUMMARY_MODEL" \
   -no-reasoning \
   -skip-profile \
-  -script testdata/day14-demo.txt \
+  -script testdata/day14/demo.txt \
   -script-delay "$SCRIPT_DELAY"

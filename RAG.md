@@ -426,8 +426,8 @@ go run ./cmd/rag-ask \
 
 ```bash
 go run ./cmd/rag-rewrite \
-  -questions testdata/day22-questions.json \
-  -out testdata/day23-rewrites.json
+  -questions testdata/day22/questions.json \
+  -out testdata/day23/rewrites.json
 ```
 
 Повторный запуск без `-force` берёт готовые переформулировки и не тратит
@@ -590,7 +590,7 @@ go run ./cmd/rag-final-bench -details
   совпадениями. Веса `FuseWeighted` пока не калибровались на большом
   наборе; текущий вариант — осознанно простой baseline.
 - Rewrite добавляет LLM-вызов и недетерминирован: для сравнений нужен
-  кэш `testdata/day23-rewrites.json`, иначе два прогона дадут разные
+  кэш `testdata/day23/rewrites.json`, иначе два прогона дадут разные
   запросы. На 10 вопросах rewrite улучшает hybrid, но ухудшает vector и
   filter. Порог после rewrite калибруется заново: `0.63` режет hit до
   7/10, `0.60` сохраняет 9/10.

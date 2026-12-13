@@ -12,10 +12,10 @@ session.jsonl, неизбежно отличается от консоли: пр
 строки в каст. Ничего не синтезируется и не додумывается: если строки нет в
 логе, её не будет и в видео, а если есть — она будет дословно.
 
-    ./goagent … -script testdata/day15-demo.txt 2>&1 | tee /tmp/day15-demo.log
+    ./goagent … -script testdata/day15/demo.txt 2>&1 | tee /tmp/day15-demo.log
     python3 scripts/log_to_cast.py /tmp/day15-demo.log /tmp/day15-demo.cast
 
-Дальше каст собирает render_cast.py с карточками из testdata/dayNN-cards.json.
+Дальше каст собирает render_cast.py с карточками из testdata/dayNN/cards.json.
 """
 
 import argparse

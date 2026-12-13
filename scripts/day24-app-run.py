@@ -15,8 +15,8 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INDEX = os.path.expanduser("~/.local/share/goagent/rag/accumul-structural.json")
-QUESTIONS = os.path.join(ROOT, "testdata/day22-questions.json")
-TRAPS = os.path.join(ROOT, "testdata/day24-trap-questions.json")
+QUESTIONS = os.path.join(ROOT, "testdata/day22/questions.json")
+TRAPS = os.path.join(ROOT, "testdata/day24/trap-questions.json")
 OUT = "/tmp/day24-app-results.json"
 DATA_ROOT = "/tmp/day24-app-data"
 

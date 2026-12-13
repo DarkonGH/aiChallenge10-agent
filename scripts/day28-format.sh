@@ -34,7 +34,7 @@ run() {
   echo "=== $model · strict JSON · temp=0 seed=42 num_predict=768 ==="
   "$PWD/bin/day28-eval" \
     -index "$INDEX" \
-    -questions testdata/day28-questions-15.json \
+    -questions testdata/day28/questions-15.json \
     -provider ollama \
     -model "$model" \
     -top-k 5 \

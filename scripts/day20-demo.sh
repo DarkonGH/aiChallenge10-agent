@@ -23,8 +23,8 @@ set +a
 
 rm -rf "$ROOT"
 mkdir -p "$DATA" "$REPORTS" "$NOTES_ROOT" "$DOCS_ROOT" bin
-cp -R testdata/day20-notes/. "$NOTES_ROOT/"
-cp -R testdata/day20-docs/. "$DOCS_ROOT/"
+cp -R testdata/day20/notes/. "$NOTES_ROOT/"
+cp -R testdata/day20/docs/. "$DOCS_ROOT/"
 
 GOTOOLCHAIN=local go build -o goagent .
 GOTOOLCHAIN=local go build -o bin/mcp-forex ./cmd/mcp-forex
@@ -36,7 +36,7 @@ go build -o bin/mcp-text ./cmd/mcp-text
   -data "$DATA" \
   -session demo \
   -model "$MODEL" \
-  -mcp-config testdata/day20-mcp.json \
+  -mcp-config testdata/day20/mcp.json \
   -mcp-approval=allow \
   -invariant-check keywords \
   -no-memory \
@@ -45,7 +45,7 @@ go build -o bin/mcp-text ./cmd/mcp-text
   -max-tool-chars 6000 \
   -max-prompt-tokens 16000 \
   -max-steps 40 \
-  -script testdata/day20-chat.txt \
+  -script testdata/day20/chat.txt \
   -script-delay 2s \
   2>&1 | tee "$LOG"
 

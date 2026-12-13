@@ -13,7 +13,7 @@ unset LLM_BASE_URL LLM_MODEL LLM_EXTRA_HEADERS LLM_SUMMARY_BASE_URL \
 mkdir -p results/day29
 python3 - <<'PY'
 import json
-qs = json.load(open('testdata/day28-questions-15.json', encoding='utf-8'))
+qs = json.load(open('testdata/day28/questions-15.json', encoding='utf-8'))
 q = [x for x in qs if x['id'] == '9']
 if len(q) != 1:
     raise SystemExit('Q9 not found')

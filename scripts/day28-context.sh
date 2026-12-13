@@ -34,7 +34,7 @@ run() {
   echo "=== $name · mode=$mode window=$window chunk=$chunk total=$total ==="
   "$PWD/bin/day28-eval" \
     -index "$INDEX" \
-    -questions testdata/day28-questions-15.json \
+    -questions testdata/day28/questions-15.json \
     -provider ollama \
     -model qwen2.5:7b \
     -top-k 5 \

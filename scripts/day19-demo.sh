@@ -17,7 +17,7 @@ set +a
 
 rm -rf "$ROOT"
 mkdir -p "$DATA" "$WORK/notes" "$REPORTS" bin
-cp testdata/day19-notes/*.md "$WORK/notes/"
+cp testdata/day19/notes/*.md "$WORK/notes/"
 
 GOTOOLCHAIN=local go build -o goagent .
 GOTOOLCHAIN=local go build -o bin/mcp-text ./cmd/mcp-text
@@ -29,7 +29,7 @@ TEXT_OUT_DIR="$REPORTS" \
   -data "$DATA" \
   -session demo \
   -model "$MODEL" \
-  -mcp-config testdata/day19-mcp.json \
+  -mcp-config testdata/day19/mcp.json \
   -mcp-approval=allow \
   -invariant-check keywords \
   -no-memory \
@@ -38,7 +38,7 @@ TEXT_OUT_DIR="$REPORTS" \
   -max-tool-chars 6000 \
   -max-prompt-tokens 16000 \
   -max-steps 20 \
-  -script testdata/day19-chat.txt \
+  -script testdata/day19/chat.txt \
   -script-delay 2s 2>&1 | tee "$LOG"
 
 python3 scripts/check_day19.py "$REPORTS" "$LOG" "$DATA" "$WORK"

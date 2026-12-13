@@ -13,7 +13,7 @@ python3 scripts/render_cast.py \
   --cast "$CAST" --out "$OUT" \
   --title "День 29 · оптимизация локальной LLM" \
   --subtitle "квантование · контекст · prompt · выбор конфигурации" \
-  --cards testdata/day29-cards.json \
+  --cards testdata/day29/cards.json \
   --hold 5 --pace 1.35
 
 ffprobe -v error \

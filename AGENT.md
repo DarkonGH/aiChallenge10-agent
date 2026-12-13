@@ -20,7 +20,7 @@ export OPENAI_API_KEY="..."
 # необязательно: заголовки, которых требует шлюз (opencode просит сессию)
 export LLM_EXTRA_HEADERS="x-opencode-session: goagent-cli"
 ./run.sh                  # интерактивный чат (run.sh подхватит ~/.env)
-./run.sh -script testdata/checks-day9.txt   # прогон сценария без человека
+./run.sh -script testdata/shared/checks-day9.txt   # прогон сценария без человека
 ```
 
 Модель по умолчанию задаётся в `internal/config` (`ModelSet`, `DefaultModel`);
@@ -92,14 +92,9 @@ internal/tokens/      оценка токенов и калибровка (EMA �
 internal/config/      список моделей, лимиты, Truncate/OneLine
 internal/readline/    строчный редактор с ANSI; Ctrl-C в ответе отменяет ход,
                       Ctrl-D на пустой строке — выход
-testdata/             сценарии прогонов (checks-day9.txt, day11-*.txt,
-                      day12-*: профили, вопрос, устойчивость, демо, карточки,
-                      day13-*: сценарий и карточки автомата задачи,
-                      day15-*: сценарий старения памяти, команды и карточки,
-                      day16-*: сценарий MCP + локальный calc, карточки,
-                      day17-*: MCP ЦБ РФ, демо и карточки,
-                      day18-*: планировщик forex, MCP-конфиг, карточки,
-                      day19-*: MCP-пайплайн, заметки, демо и карточки)
+testdata/             сценарии прогонов: dayNN/ — файлы дня (demo.txt,
+                      cards.json, вопросы, конфиги), shared/ — общие
+                      проверки (checks*.txt) и карточки RAG
 scripts/              render_cast.py — сборка демо-видео из asciinema-каста,
                       cascade.sh — каскадная проверка памяти,
                       check_memory.py — проверка ответов по журналу,
@@ -299,7 +294,7 @@ CLI-режим:
 
 ```bash
 FOREX_STORE=/tmp/day18-demo/forex.jsonl \
-  ./goagent -mcp-config testdata/day18-mcp.json -mcp-approval=allow \
+  ./goagent -mcp-config testdata/day18/mcp.json -mcp-approval=allow \
   -schedule-interval 10s -schedule-runs 6 -schedule-report-every 3 \
   -schedule-pair USD/RUB
 ```
@@ -333,7 +328,7 @@ min/max/avg/delta по **всем** замерам периода, а не по 
 `schedule` в `mcp.json` помечает инструменты `Repeatable`; enum
 `run_tool_schedule`/`run_tool_once` строится из реестра, а `CallTool`
 маршрутизирует local/MCP по `ToolMeta`. Новый сервер не требует правок
-Go-кода. Демо — `testdata/day20-mcp.json` (`notes`, `docs`, `text`, `forex`,
+Go-кода. Демо — `testdata/day20/mcp.json` (`notes`, `docs`, `text`, `forex`,
 `forex_summary`, `broken`), `scripts/day20-demo.sh`, checker `scripts/check_day20.py`
 (68 проверок), видео `video/оркестрация-mcp-день-20.mp4`.
 
@@ -502,12 +497,12 @@ stdin и `-script` не спрашивают и без флага. Провер�
   Сборка воспроизводимая: `asciinema rec --overwrite -f asciicast-v2
   --window-size 148x50 -c "./goagent -data /tmp/day11-video -session demo
   -strategy window -window 2 -model glm-5.3-flash -summary-model glm-5.3-flash
-  -no-reasoning -script testdata/day11-demo.txt" /tmp/day11-demo.cast`, затем
+  -no-reasoning -script testdata/day11/demo.txt" /tmp/day11-demo.cast`, затем
   `python3 scripts/render_cast.py --cast /tmp/day11-demo.cast --out video/…`.
   День 12: `asciinema rec --overwrite -f asciicast-v2 --window-size 148x50
   -c "scripts/day12-demo.sh /tmp/day12-video" /tmp/day12-demo.cast`, затем
   `python3 scripts/render_cast.py --cast /tmp/day12-demo.cast --out
-  video/персонализация-день-12.mp4 --cards testdata/day12-cards.json`.
+  video/персонализация-день-12.mp4 --cards testdata/day12/cards.json`.
   Онбординг-вариант: `python3 scripts/day12-onboard-demo.py /tmp/day12-onboard.cast`
   (сам ведёт диалог в pty), затем `render_cast.py` с тем же `--cards`.
   Карточки результатов по умолчанию — дня 11; новый день передаёт свой
